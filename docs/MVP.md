@@ -2,17 +2,23 @@
 
 **Entrega: martes 8 dic, 11:59 p. m.** Hay que presentar el producto funcionando en Stellar, el pitch con demo y el borrador del scope of work para Instawards.
 
-El objetivo de la demo es mostrar **un ciclo completo** sobre Stellar Testnet, incluido un pago que el contrato rechaza, para que se vea por qué hace falta blockchain y por qué hace falta IA.
+La demo muestra **una sola funcionalidad**: cómo la blockchain resuelve el problema principal. Hoy el dinero público o condicionado se controla **después** de gastarlo (la liquidación llega meses tarde). Con Aerarium, las reglas del fondo viven en un contrato de Stellar y el control pasa a ser **antes**: si un pago rompe una regla, la transacción no existe.
 
-## Historia de la demo (3 minutos)
+Las páginas por rol (financiador, fiscalizador, institución, proveedor), la revisión con IA, la retención por acta, los reportes y la verificación de facturas siguen en el código, pero salen del menú: son los siguientes sprints.
 
-1. **Autoridad presupuestaria** crea "Infraestructura vial 2026" por ₡100M con dos partidas, y el órgano fiscalizador lo aprueba. En paralelo, un **fondo de cooperación** le asigna ₡40M a una **ONG**: es el mismo protocolo para otro cliente.
-2. **Municipalidad** solicita un pago a un proveedor y adjunta la factura (se guarda su hash SHA-256).
-3. **Riesgo**: bajo. El fiscalizador aprueba con un clic.
-4. **Pago**: el contrato transfiere ₡25M en un colón de prueba al proveedor. Se muestra la transacción en stellar.expert.
-5. **Intentos que fallan**: la misma factura otra vez → rechazada; ₡30M en una partida de ₡20M → rechazado; un proveedor no registrado → rechazado.
-6. **Riesgo alto**: ₡15M, cuando el histórico es de ₡4,5M (+233 %) → 94/100. Aprobarlo exige una justificación escrita, que queda en la cadena. El fiscalizador lo rechaza.
-7. **Explorador público**: cualquier persona ve la línea de tiempo del presupuesto y lo que queda disponible.
+## Historia de la demo (3 minutos), todo en la portada `/`
+
+1. **El problema** (30 s): el control llega después. El desvío se descubre en la liquidación, cuando el dinero ya no está.
+2. **Las reglas del fondo** (30 s): "Infraestructura vial 2026", ₡100M, dos partidas con su saldo, proveedores autorizados y fecha de vencimiento, leídos en vivo del contrato. Enlace al contrato en stellar.expert.
+3. **Intentá pagar** (90 s), cada intento va de verdad al contrato en Testnet:
+   - Proveedor no autorizado → rechazado por el contrato.
+   - Más que el saldo de la partida → rechazado.
+   - Una partida que el presupuesto no tiene → rechazado.
+   - Una factura ya cobrada → rechazada.
+   - Pago correcto → tres transacciones (validación, autorización, pago) y el dinero llega **directo al proveedor**, sin pasar por la cuenta de la institución.
+4. **La prueba es pública** (30 s): la lista de pagos con su transacción. Cualquiera la verifica sin pedirle nada a la institución. "Seguir el dinero" abre el explorador.
+
+**Contra lo que hay:** otras propuestas registran evidencia en blockchain para auditar después. Aerarium impide el pago antes y lo hace directo al proveedor, y ya funciona en Testnet.
 
 ## Capas y alcance
 
