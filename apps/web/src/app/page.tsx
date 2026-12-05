@@ -2,12 +2,12 @@ import { Suspense } from "react";
 
 import { ButtonLink, Card, Loading, Stat } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
-import { crcShort } from "@/lib/format";
+import { crcShort, paidAmount } from "@/lib/format";
 
 async function LiveStats() {
   const s = await liveChainState();
   const total = s.budgets.reduce((a, b) => a + b.total, 0);
-  const paid = s.expenses.filter((e) => e.status === "Executed").reduce((a, e) => a + e.amount, 0);
+  const paid = s.expenses.reduce((a, e) => a + paidAmount(e), 0);
   const blocked = s.expenses.filter((e) => e.status === "Rejected").length;
   return (
     <div className="grid gap-4 sm:grid-cols-4">
@@ -24,7 +24,8 @@ const STEPS = [
   ["2. Solicitud con factura", "El ejecutor pide un pago a un proveedor contra una partida. Se registra la huella de la factura."],
   ["3. Control preventivo", "El contrato rechaza el pago si falta saldo, el proveedor no está autorizado, el presupuesto venció o la factura se repite."],
   ["4. Riesgo con IA", "Cada solicitud recibe un puntaje. Si el riesgo es alto, aprobar exige una justificación que queda en la cadena."],
-  ["5. Pago en Stellar", "El contrato le paga al proveedor con un activo de Stellar. Cualquiera puede verificar la transacción."],
+  ["5. Pago en Stellar", "El contrato le paga al proveedor el 90 % con un activo de Stellar. Cualquiera puede verificar la transacción."],
+  ["6. Acta de recepción", "El 10 % queda retenido hasta que la institución firma el acta de recepción. Si la entrega falla, el fiscalizador no lo libera."],
 ];
 
 const CUSTOMERS = [

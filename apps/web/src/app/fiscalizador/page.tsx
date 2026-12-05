@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ReviewForm } from "@/components/action-forms";
+import { ReviewForm, WithholdForm } from "@/components/action-forms";
 import { FiscalTabs } from "@/components/fiscal-tabs";
 import { ActorName, Card, Loading, PageHeader, RiskBadge, StatusBadge } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
@@ -23,6 +23,7 @@ async function Queue() {
     })),
   );
   scored.sort((a, b) => b.risk.score - a.risk.score);
+  const retained = s.expenses.filter((e) => e.status === "Executed").sort((a, b) => a.updatedAt - b.updatedAt);
   const reviewed = s.expenses.filter((e) => e.status !== "Requested").sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
@@ -66,6 +67,31 @@ async function Queue() {
                 </p>
               </div>
               <ReviewForm expenseId={e.id} score={risk.score} />
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold text-ink">Retenciones pendientes de acta ({retained.length})</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">
+          Gastos pagados al 90 %. El 10 % queda en el contrato hasta que la institución firme el acta de recepción. Si la entrega
+          falló, el fiscalizador puede no liberarlo: vuelve a la partida y el motivo queda público.
+        </p>
+        {retained.length === 0 && <p className="mt-2 text-muted">No hay retenciones pendientes.</p>}
+        <div className="mt-4 space-y-3">
+          {retained.map((e) => (
+            <Card key={e.id}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm text-ink">#{e.id} · {e.description}</p>
+                  <p className="text-xs text-muted">
+                    {s.actors[institutionOf(e.budgetId)]?.name} → {s.actors[e.supplier]?.name} · pagado {fmtDate(e.updatedAt)}
+                  </p>
+                </div>
+                <p className="text-sm tabular-nums text-ink">Retenido {crcShort(e.retained)} de {crcShort(e.amount)}</p>
+              </div>
+              <WithholdForm expenseId={e.id} />
             </Card>
           ))}
         </div>

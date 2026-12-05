@@ -106,9 +106,21 @@ async function readExpense(id: number): Promise<Expense | null> {
     status: variant(r.status) as Expense["status"],
     riskScore: Number(r.risk_score),
     note: String(r.note),
+    retained: colones(r.retained ?? 0),
+    deliveryHash: r.delivery_hash ? Buffer.from(r.delivery_hash as Uint8Array).toString("hex") : null,
     requestedAt: Number(r.requested_at) * 1000,
     updatedAt: Number(r.updated_at) * 1000,
   };
+}
+
+/**
+ * Busca un documento (factura o acta) por su SHA-256 directamente en el
+ * contrato: devuelve el id del gasto que lo usó, o null. No depende de la base
+ * de datos ni de la web: es la misma consulta que cualquiera puede hacer.
+ */
+export async function findDocument(hashHex: string): Promise<number | null> {
+  const id = await read(aerarium, "invoice_used", sv.bytes32(hashHex));
+  return id === undefined || id === null ? null : Number(id);
 }
 
 async function readActor(address: string): Promise<Actor | null> {

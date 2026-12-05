@@ -20,6 +20,8 @@ const NAV = [
   { href: "/ejecutor/muni", label: "Municipalidad" },
   { href: "/ejecutor/ong", label: "ONG" },
   { href: "/proveedor", label: "Proveedor" },
+  { href: "/reportes", label: "Reportes" },
+  { href: "/verificar", label: "Verificar factura" },
 ];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

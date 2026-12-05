@@ -7,8 +7,8 @@
 #   1. crea y fondea con Friendbot las cuentas demo (identidades aer-* del CLI);
 #   2. emite el activo CRC (colón de prueba) y despliega su contrato SAC;
 #   3. despliega el contrato Aerarium y le transfiere la tesorería;
-#   4. registra actores, crea dos presupuestos (municipalidad y ONG) y ejecuta
-#      un historial de gastos;
+#   4. registra actores, crea dos presupuestos (municipalidad y ONG), ejecuta
+#      un historial de gastos y firma actas de recepción;
 #   5. escribe deployments/testnet.json (público) y apps/web/.env.local
 #      (secretos de Testnet, ignorado por git).
 #
@@ -135,6 +135,15 @@ expense aer-muni "$MUNI" "$B1" "$MANT" "$SUP_B" 15000000 "Bacheo calle La Espera
 expense aer-ong  "$ONG"  "$B2" "5.01.99 Equipo y paneles" "$SUP_D" 12000000 "Paneles solares escuela Los Ángeles" 15 true "" yes
 expense aer-ong  "$ONG"  "$B2" "1.04.99 Servicios técnicos" "$SUP_C" 2800000 "Estudio de carga eléctrica" 22 true "" yes
 expense aer-muni "$MUNI" "$B1" "$VIAS" "$SUP_C" 3900000 "Diseño de puente peatonal Quebrada Honda" - - - -
+
+log "Actas de recepción (liberan la retención del 10 %)"
+acta() { # acta <inst-key> <inst> <expense-id> <texto>
+  invoke "$1" confirm_delivery --institution "$2" --expense_id "$3" --delivery_hash "$(sha "acta|$3|$4")" >/dev/null
+  echo "  acta del gasto #$3 · $4"
+}
+acta aer-muni "$MUNI" 1 "Recepción definitiva recarpeteo ruta 1-01-045"
+acta aer-muni "$MUNI" 2 "Recepción bacheo calle La Esperanza"
+acta aer-ong  "$ONG"  5 "Paneles instalados y en operación"
 
 log "Escribiendo configuración"
 mkdir -p deployments

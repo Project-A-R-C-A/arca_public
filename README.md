@@ -4,7 +4,7 @@
 
 Proyecto para la **Pura Vida Hackathon 2026** (Oppia Labs × Stellar × BAF).
 
-- **Contrato en Testnet:** [`CB432CI5…D66U`](https://stellar.expert/explorer/testnet/contract/CB432CI5ABU5UVGJOBK5LG4XUSIITFV4WFOC4NUX7Z6YZINHAJZVD66U)
+- **Contrato en Testnet:** [`CB432CI5…D66U`](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR)
 - [La idea, el problema y los clientes](docs/IDEA.md)
 - [MVP de la hackathon](docs/MVP.md)
 - [Reparto del equipo](docs/EQUIPO.md) y [tareas por persona](docs/tareas/)
@@ -28,7 +28,7 @@ docs/                    Idea, MVP, equipo, tareas, infraestructura y scope of w
 Necesitás Rust, el target `wasm32v1-none` y el [Stellar CLI](https://developers.stellar.org/docs/tools/cli).
 
 ```bash
-cargo test                # 15 tests: ciclo completo y cada validación
+cargo test                # 19 tests: ciclo completo y cada validación
 stellar contract build    # genera target/wasm32v1-none/release/aerarium.wasm
 ```
 

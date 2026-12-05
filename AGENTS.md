@@ -28,7 +28,7 @@ La **municipalidad** y la **ONG** son dos clientes de ejemplo: el mismo protocol
 ## Estructura
 
 ```
-contracts/aerarium/      Contrato Soroban en Rust (soroban-sdk 26). Un solo contrato, 15 tests.
+contracts/aerarium/      Contrato Soroban en Rust (soroban-sdk 26). Un solo contrato, 19 tests.
 apps/web/                Next.js 16.5 + Tailwind 4 + @stellar/stellar-sdk. Lee y escribe en Testnet.
   src/lib/chain.ts       Lectura del contrato (simulación), estado de la demo e invoke firmado
   src/lib/events.ts      Lectura de eventos del RPC (getEvents, paginado)
