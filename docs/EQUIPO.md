@@ -41,7 +41,7 @@ Es dueño de todo lo que se entrega aparte del código.
 
 ## Oscar: diseño y full stack
 
-- [ ] **Identidad**: nombre definitivo (hoy usamos Aerarium como nombre provisional), logo y paleta.
+- [ ] **Identidad**: nombre definitivo: **Arca** ✅. Faltan logo y paleta.
 - [ ] **Landing**: problema, solución, para quién es y enlace a la demo.
 - [x] ~~Web app con 4 vistas~~: ya funciona contra Testnet (fiscalizador, ejecutor, proveedor, explorador). Falta pulir el diseño.
 - [ ] **Pulir las pantallas** con la identidad nueva.

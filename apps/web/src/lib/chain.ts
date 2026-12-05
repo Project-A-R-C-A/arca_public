@@ -1,4 +1,4 @@
-// Acceso al contrato Aerarium en Stellar Testnet. Solo se importa desde el servidor.
+// Acceso al contrato de Arca en Stellar Testnet. Solo se importa desde el servidor.
 import {
   Account,
   Address,

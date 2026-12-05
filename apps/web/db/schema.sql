@@ -1,4 +1,4 @@
--- Base de datos de Aerarium: un índice de los eventos del contrato.
+-- Base de datos de Arca: un índice de los eventos del contrato.
 --
 -- La fuente de verdad sigue siendo el contrato en Stellar. Esta base existe
 -- porque el RPC público solo guarda los eventos unos 7 días: el indexador los

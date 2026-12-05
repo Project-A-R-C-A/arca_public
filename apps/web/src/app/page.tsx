@@ -97,11 +97,12 @@ export default function Home() {
           veces la misma factura. El desvío aparece meses después, en la liquidación, cuando el dinero ya no está.
         </p>
         <p className="mt-4 text-lg text-ink">
-          <span className="font-semibold">Aerarium</span> pasa el control de después a antes. Las reglas del fondo viven en un
+          <span className="font-semibold">Arca</span> pasa el control de después a antes. Las reglas del fondo viven en un
           contrato de Stellar: el dinero solo sale si las cumple, va directo al proveedor y el pago queda público.
         </p>
         <p className="mt-3 text-sm text-muted">
-          No es un registro de evidencia para auditar después: si el pago rompe una regla, la transacción no existe.
+          Seguir el dinero no basta: Arca impide el pago indebido antes de que ocurra. Si un pago rompe una regla, la transacción no
+          existe.
         </p>
       </section>
 

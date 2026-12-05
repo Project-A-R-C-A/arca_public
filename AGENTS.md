@@ -1,10 +1,10 @@
-# AGENTS.md — contexto para cualquier IA que trabaje en Aerarium
+# AGENTS.md — contexto para cualquier IA que trabaje en Arca
 
 Leé esto entero antes de tocar código. Si sos Claude, Cursor, Copilot o Codex: este archivo es la fuente de verdad del proyecto.
 
 ## Qué es
 
-**Aerarium: presupuestos programables sobre Stellar.** Quien entrega dinero con un fin (un fondo público, la cooperación internacional, una fundación) pierde la trazabilidad apenas lo transfiere. Aerarium ata cada colón a una **partida**, un **plazo** y **proveedores autorizados**:
+**Arca: presupuestos programables sobre Stellar.** Quien entrega dinero con un fin (un fondo público, la cooperación internacional, una fundación) pierde la trazabilidad apenas lo transfiere. Arca ata cada colón a una **partida**, un **plazo** y **proveedores autorizados**:
 
 1. El **contrato** (Soroban) rechaza el pago que rompe las reglas: sin saldo, partida inexistente, proveedor no registrado, presupuesto vencido, factura repetida.
 2. La **IA** le pone un puntaje de riesgo a cada solicitud (sobreprecio, fraccionamiento, concentración de proveedor…). No decide: una persona aprueba o rechaza, y si el riesgo es ≥ 70 tiene que justificarlo por escrito. Esa nota queda en la cadena.
