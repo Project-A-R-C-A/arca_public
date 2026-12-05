@@ -1,0 +1,15 @@
+# Rust's output directory
+target
+
+# Local settings
+.soroban
+.stellar
+
+# Node / Python
+node_modules
+.next
+.env*
+!.env.example
+__pycache__
+.venv
+.DS_Store

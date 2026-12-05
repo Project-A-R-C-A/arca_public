@@ -1,0 +1,265 @@
+#![cfg(test)]
+
+use super::*;
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    token::{StellarAssetClient, TokenClient},
+    vec, Address, BytesN, Env, String,
+};
+
+const JAN_1: u64 = 1_735_689_600; // 1 ene 2025 00:00 UTC
+const YEAR_END: u64 = 1_767_225_599; // 31 dic 2025 23:59:59 UTC
+const M: i128 = 1_000_000; // ₡1 millón
+
+struct Setup<'a> {
+    env: Env,
+    client: AerariumClient<'a>,
+    token: TokenClient<'a>,
+    authority: Address,
+    muni: Address,
+    supplier: Address,
+    budget_id: u64,
+}
+
+fn s(env: &Env, v: &str) -> String {
+    String::from_str(env, v)
+}
+
+fn invoice(env: &Env, n: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[n; 32])
+}
+
+/// Presupuesto aprobado de ₡100M con dos partidas para una municipalidad.
+fn setup<'a>() -> Setup<'a> {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(JAN_1);
+
+    let contraloria = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(Address::generate(&env));
+    let token_id = sac.address();
+
+    let contract_id = env.register(Aerarium, (contraloria.clone(), token_id.clone()));
+    let client = AerariumClient::new(&env, &contract_id);
+    StellarAssetClient::new(&env, &token_id).mint(&contract_id, &(100 * M));
+
+    let authority = Address::generate(&env);
+    let muni = Address::generate(&env);
+    let supplier = Address::generate(&env);
+    client.register_actor(&authority, &Role::Authority, &s(&env, "Hacienda"), &s(&env, "2-100-042005"));
+    client.register_actor(
+        &muni,
+        &Role::Institution,
+        &s(&env, "Municipalidad de San José"),
+        &s(&env, "3-014-042058"),
+    );
+    client.register_actor(&supplier, &Role::Supplier, &s(&env, "Constructora A"), &s(&env, "3-101-000001"));
+
+    let budget_id = client.create_budget(
+        &authority,
+        &muni,
+        &s(&env, "Infraestructura vial 2025"),
+        &2025,
+        &(100 * M),
+        &YEAR_END,
+        &vec![&env, (s(&env, "5.02.02"), 80 * M), (s(&env, "1.08.05"), 20 * M)],
+    );
+    client.approve_budget(&budget_id);
+
+    Setup {
+        token: TokenClient::new(&env, &token_id),
+        env,
+        client,
+        authority,
+        muni,
+        supplier,
+        budget_id,
+    }
+}
+
+impl<'a> Setup<'a> {
+    fn request(&self, line: &str, amount: i128, inv: u8) -> Result<u64, Error> {
+        let e = &self.env;
+        match self.client.try_request_expense(
+            &self.muni,
+            &self.budget_id,
+            &s(e, line),
+            &self.supplier,
+            &amount,
+            &invoice(e, inv),
+            &s(e, "Reparación ruta 39"),
+        ) {
+            Ok(Ok(id)) => Ok(id),
+            Err(Ok(err)) => Err(err),
+            other => panic!("resultado inesperado: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn full_cycle_pays_supplier_and_consumes_line() {
+    let t = setup();
+    let e = &t.env;
+    let id = t.request("5.02.02", 25 * M, 1).unwrap();
+    t.client.review_expense(&id, &true, &12, &s(e, ""));
+    t.client.execute_expense(&t.muni, &id);
+
+    assert_eq!(t.token.balance(&t.supplier), 25 * M);
+    let line = t.client.get_line(&t.budget_id, &s(e, "5.02.02")).unwrap();
+    assert_eq!((line.spent, line.committed, line.available()), (25 * M, 0, 55 * M));
+    assert_eq!(t.client.get_expense(&id).unwrap().status, ExpenseStatus::Executed);
+    assert_eq!(t.client.invoice_used(&invoice(e, 1)), Some(id));
+}
+
+#[test]
+fn rejects_insufficient_budget() {
+    let t = setup();
+    assert_eq!(t.request("1.08.05", 21 * M, 1), Err(Error::InsufficientBudget));
+}
+
+#[test]
+fn pending_requests_reserve_budget() {
+    let t = setup();
+    t.request("1.08.05", 15 * M, 1).unwrap();
+    assert_eq!(t.request("1.08.05", 10 * M, 2), Err(Error::InsufficientBudget));
+}
+
+#[test]
+fn rejects_unknown_line() {
+    let t = setup();
+    assert_eq!(t.request("9.99.99", M, 1), Err(Error::LineNotFound));
+}
+
+#[test]
+fn rejects_unregistered_or_revoked_supplier() {
+    let t = setup();
+    let e = &t.env;
+    let stranger = Address::generate(e);
+    let r = t.client.try_request_expense(
+        &t.muni, &t.budget_id, &s(e, "5.02.02"), &stranger, &M, &invoice(e, 1), &s(e, "x"),
+    );
+    assert_eq!(r, Err(Ok(Error::ActorNotFound)));
+
+    t.client.revoke_actor(&t.supplier);
+    assert_eq!(t.request("5.02.02", M, 2), Err(Error::ActorInactive));
+}
+
+#[test]
+fn rejects_expired_budget() {
+    let t = setup();
+    t.env.ledger().set_timestamp(YEAR_END + 1);
+    assert_eq!(t.request("5.02.02", M, 1), Err(Error::BudgetExpired));
+}
+
+#[test]
+fn rejects_reused_invoice() {
+    let t = setup();
+    t.request("5.02.02", M, 7).unwrap();
+    assert_eq!(t.request("5.02.02", M, 7), Err(Error::InvoiceAlreadyUsed));
+}
+
+#[test]
+fn rejects_other_institution_and_wrong_role() {
+    let t = setup();
+    let e = &t.env;
+    let other = Address::generate(e);
+    t.client.register_actor(&other, &Role::Institution, &s(e, "Otra muni"), &s(e, "3-014-000000"));
+    let r = t.client.try_request_expense(
+        &other, &t.budget_id, &s(e, "5.02.02"), &t.supplier, &M, &invoice(e, 1), &s(e, "x"),
+    );
+    assert_eq!(r, Err(Ok(Error::NotAuthorized)));
+
+    // Un proveedor no puede hacerse pasar por institución.
+    let r = t.client.try_request_expense(
+        &t.supplier, &t.budget_id, &s(e, "5.02.02"), &t.supplier, &M, &invoice(e, 2), &s(e, "x"),
+    );
+    assert_eq!(r, Err(Ok(Error::WrongRole)));
+}
+
+#[test]
+fn draft_budget_cannot_be_spent() {
+    let t = setup();
+    let e = &t.env;
+    let draft = t.client.create_budget(
+        &t.authority, &t.muni, &s(e, "Borrador"), &2025, &(10 * M), &YEAR_END,
+        &vec![e, (s(e, "5.02.02"), 10 * M)],
+    );
+    let r = t.client.try_request_expense(
+        &t.muni, &draft, &s(e, "5.02.02"), &t.supplier, &M, &invoice(e, 1), &s(e, "x"),
+    );
+    assert_eq!(r, Err(Ok(Error::BudgetNotApproved)));
+}
+
+#[test]
+fn allocations_cannot_exceed_total() {
+    let t = setup();
+    let e = &t.env;
+    let r = t.client.try_create_budget(
+        &t.authority, &t.muni, &s(e, "Mal"), &2025, &(10 * M), &YEAR_END,
+        &vec![e, (s(e, "a"), 6 * M), (s(e, "b"), 5 * M)],
+    );
+    assert_eq!(r, Err(Ok(Error::AllocationExceedsTotal)));
+}
+
+#[test]
+fn high_risk_needs_justification_and_reject_releases_budget() {
+    let t = setup();
+    let e = &t.env;
+    let id = t.request("1.08.05", 15 * M, 1).unwrap();
+    assert_eq!(
+        t.client.try_review_expense(&id, &true, &94, &s(e, "")),
+        Err(Ok(Error::JustificationRequired))
+    );
+
+    t.client.review_expense(&id, &false, &94, &s(e, "Sobreprecio +233% frente al histórico"));
+    assert_eq!(t.client.get_line(&t.budget_id, &s(e, "1.08.05")).unwrap().available(), 20 * M);
+    assert_eq!(t.client.try_execute_expense(&t.muni, &id), Err(Ok(Error::InvalidExpenseStatus)));
+}
+
+#[test]
+fn unapproved_expense_cannot_be_executed() {
+    let t = setup();
+    let id = t.request("5.02.02", M, 1).unwrap();
+    assert_eq!(t.client.try_execute_expense(&t.muni, &id), Err(Ok(Error::InvalidExpenseStatus)));
+}
+
+#[test]
+fn modification_moves_free_balance_only() {
+    let t = setup();
+    let e = &t.env;
+    t.request("1.08.05", 15 * M, 1).unwrap();
+    assert_eq!(
+        t.client.try_modify_budget(&t.budget_id, &s(e, "1.08.05"), &s(e, "5.02.02"), &(6 * M)),
+        Err(Ok(Error::InsufficientBudget))
+    );
+    t.client.modify_budget(&t.budget_id, &s(e, "1.08.05"), &s(e, "5.02.02"), &(5 * M));
+    assert_eq!(t.client.get_line(&t.budget_id, &s(e, "5.02.02")).unwrap().allocated, 85 * M);
+}
+
+#[test]
+fn close_reports_burned_units() {
+    let t = setup();
+    let e = &t.env;
+    let id = t.request("5.02.02", 25 * M, 1).unwrap();
+    t.client.review_expense(&id, &true, &10, &s(e, ""));
+    t.client.execute_expense(&t.muni, &id);
+    assert_eq!(t.client.close_budget(&t.budget_id), 75 * M);
+    assert_eq!(t.client.get_budget(&t.budget_id).unwrap().status, BudgetStatus::Closed);
+}
+
+#[test]
+fn only_admin_registers_actors() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+    let id = env.register(Aerarium, (admin, token));
+    let client = AerariumClient::new(&env, &id);
+    // Sin mock_all_auths falta la firma del admin y la llamada falla.
+    let r = client.try_register_actor(
+        &Address::generate(&env),
+        &Role::Supplier,
+        &s(&env, "x"),
+        &s(&env, "y"),
+    );
+    assert!(r.is_err());
+}

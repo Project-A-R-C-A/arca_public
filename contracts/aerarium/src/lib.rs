@@ -1,0 +1,636 @@
+#![no_std]
+//! Aerarium — control presupuestario programable sobre Stellar.
+//!
+//! Un solo contrato cubre el ciclo de compras públicas del MVP:
+//! registro de actores → presupuesto por partidas → solicitud de gasto →
+//! aprobación con puntaje de riesgo (IA) → pago al proveedor.
+//!
+//! Las "unidades presupuestarias" son saldos internos por partida: no existe
+//! ninguna función para transferirlas, así que no pueden circular ni venderse.
+//! El dinero real (un activo de Stellar, p. ej. un colón de prueba) solo sale
+//! del contrato cuando un gasto aprobado se ejecuta.
+
+use soroban_sdk::{
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
+    Env, String, Vec,
+};
+
+/// Puntaje a partir del cual un gasto se considera de riesgo alto y exige
+/// una justificación del fiscalizador para aprobarlo.
+pub const HIGH_RISK: u32 = 70;
+
+const DAY_IN_LEDGERS: u32 = 17_280;
+const TTL_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
+const TTL_EXTEND_TO: u32 = 120 * DAY_IN_LEDGERS;
+
+// ───────────────────────────── Tipos ─────────────────────────────
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Role {
+    /// Autoridad presupuestaria: crea presupuestos (Hacienda, Asamblea, CGR).
+    Authority,
+    /// Institución ejecutora: solicita y ejecuta gastos.
+    Institution,
+    /// Proveedor adjudicado: recibe pagos.
+    Supplier,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Actor {
+    pub role: Role,
+    pub name: String,
+    /// Cédula jurídica u otro identificador público.
+    pub legal_id: String,
+    pub active: bool,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BudgetStatus {
+    Draft,
+    Approved,
+    Closed,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Budget {
+    pub id: u64,
+    pub name: String,
+    pub institution: Address,
+    pub created_by: Address,
+    pub fiscal_year: u32,
+    pub total: i128,
+    /// Marca de tiempo (segundos) en que vencen las unidades presupuestarias.
+    pub expires_at: u64,
+    pub status: BudgetStatus,
+    pub line_codes: Vec<String>,
+}
+
+/// Partida presupuestaria (p. ej. "5.02.02 Vías de comunicación").
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Line {
+    pub code: String,
+    pub allocated: i128,
+    /// Monto reservado por solicitudes pendientes o aprobadas.
+    pub committed: i128,
+    /// Monto ya pagado.
+    pub spent: i128,
+}
+
+impl Line {
+    pub fn available(&self) -> i128 {
+        self.allocated - self.committed - self.spent
+    }
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExpenseStatus {
+    Requested,
+    Approved,
+    Rejected,
+    Executed,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Expense {
+    pub id: u64,
+    pub budget_id: u64,
+    pub line_code: String,
+    pub supplier: Address,
+    pub amount: i128,
+    /// SHA-256 de la factura; el PDF vive fuera de la cadena.
+    pub invoice_hash: BytesN<32>,
+    pub description: String,
+    pub status: ExpenseStatus,
+    /// Puntaje de riesgo 0–100 calculado por el motor de IA.
+    pub risk_score: u32,
+    pub note: String,
+    pub requested_at: u64,
+    pub updated_at: u64,
+}
+
+#[contracttype]
+#[derive(Clone)]
+enum DataKey {
+    Admin,
+    Token,
+    NextBudgetId,
+    NextExpenseId,
+    Actor(Address),
+    Budget(u64),
+    Line(u64, String),
+    Expense(u64),
+    Invoice(BytesN<32>),
+}
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum Error {
+    NotAuthorized = 1,
+    ActorAlreadyRegistered = 2,
+    ActorNotFound = 3,
+    WrongRole = 4,
+    ActorInactive = 5,
+    InvalidAmount = 6,
+    BudgetNotFound = 7,
+    BudgetNotDraft = 8,
+    BudgetNotApproved = 9,
+    BudgetExpired = 10,
+    AllocationExceedsTotal = 11,
+    LineNotFound = 12,
+    DuplicateLine = 13,
+    InsufficientBudget = 14,
+    InvoiceAlreadyUsed = 15,
+    ExpenseNotFound = 16,
+    InvalidExpenseStatus = 17,
+    InvalidRiskScore = 18,
+    JustificationRequired = 19,
+    InvalidExpiry = 20,
+}
+
+// ──────────────────────────── Eventos ────────────────────────────
+// Los indexa el backend para el explorador público y el motor de IA.
+
+#[contractevent]
+pub struct ActorRegistered {
+    #[topic]
+    pub actor: Address,
+    pub role: Role,
+    pub name: String,
+}
+
+#[contractevent]
+pub struct ActorRevoked {
+    #[topic]
+    pub actor: Address,
+}
+
+#[contractevent]
+pub struct BudgetCreated {
+    #[topic]
+    pub budget_id: u64,
+    #[topic]
+    pub institution: Address,
+    pub total: i128,
+    pub fiscal_year: u32,
+}
+
+#[contractevent]
+pub struct BudgetApproved {
+    #[topic]
+    pub budget_id: u64,
+    pub total: i128,
+}
+
+#[contractevent]
+pub struct BudgetModified {
+    #[topic]
+    pub budget_id: u64,
+    pub from_line: String,
+    pub to_line: String,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct BudgetClosed {
+    #[topic]
+    pub budget_id: u64,
+    /// Unidades no ejecutadas que se "queman" al cerrar el período.
+    pub burned: i128,
+}
+
+#[contractevent]
+pub struct ExpenseRequested {
+    #[topic]
+    pub expense_id: u64,
+    #[topic]
+    pub budget_id: u64,
+    pub supplier: Address,
+    pub line_code: String,
+    pub amount: i128,
+    pub invoice_hash: BytesN<32>,
+}
+
+#[contractevent]
+pub struct ExpenseReviewed {
+    #[topic]
+    pub expense_id: u64,
+    pub approved: bool,
+    pub risk_score: u32,
+    pub note: String,
+}
+
+#[contractevent]
+pub struct ExpenseExecuted {
+    #[topic]
+    pub expense_id: u64,
+    #[topic]
+    pub supplier: Address,
+    pub amount: i128,
+}
+
+// ─────────────────────────── Contrato ────────────────────────────
+
+#[contract]
+pub struct Aerarium;
+
+#[contractimpl]
+impl Aerarium {
+    /// `admin` es el órgano fiscalizador (Contraloría). `payment_token` es el
+    /// activo de Stellar con el que se paga a proveedores.
+    pub fn __constructor(env: Env, admin: Address, payment_token: Address) {
+        env.storage().instance().set(&DataKey::Admin, &admin);
+        env.storage().instance().set(&DataKey::Token, &payment_token);
+        env.storage().instance().set(&DataKey::NextBudgetId, &1u64);
+        env.storage().instance().set(&DataKey::NextExpenseId, &1u64);
+    }
+
+    // ── Identidad ──
+
+    pub fn register_actor(
+        env: Env,
+        actor: Address,
+        role: Role,
+        name: String,
+        legal_id: String,
+    ) -> Result<(), Error> {
+        admin(&env).require_auth();
+        let key = DataKey::Actor(actor.clone());
+        if env.storage().persistent().has(&key) {
+            return Err(Error::ActorAlreadyRegistered);
+        }
+        let record = Actor { role, name: name.clone(), legal_id, active: true };
+        set_persistent(&env, &key, &record);
+        ActorRegistered { actor, role, name }.publish(&env);
+        Ok(())
+    }
+
+    pub fn revoke_actor(env: Env, actor: Address) -> Result<(), Error> {
+        admin(&env).require_auth();
+        let key = DataKey::Actor(actor.clone());
+        let mut record: Actor = get_persistent(&env, &key).ok_or(Error::ActorNotFound)?;
+        record.active = false;
+        set_persistent(&env, &key, &record);
+        ActorRevoked { actor }.publish(&env);
+        Ok(())
+    }
+
+    pub fn get_actor(env: Env, actor: Address) -> Option<Actor> {
+        get_persistent(&env, &DataKey::Actor(actor))
+    }
+
+    pub fn is_authorized(env: Env, actor: Address, role: Role) -> bool {
+        require_role(&env, &actor, role).is_ok()
+    }
+
+    // ── Presupuestos ──
+
+    /// La autoridad presupuestaria crea un presupuesto en borrador, con sus
+    /// partidas. La suma de partidas no puede superar el total.
+    pub fn create_budget(
+        env: Env,
+        authority: Address,
+        institution: Address,
+        name: String,
+        fiscal_year: u32,
+        total: i128,
+        expires_at: u64,
+        lines: Vec<(String, i128)>,
+    ) -> Result<u64, Error> {
+        authority.require_auth();
+        require_role(&env, &authority, Role::Authority)?;
+        require_role(&env, &institution, Role::Institution)?;
+        if total <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        if expires_at <= env.ledger().timestamp() {
+            return Err(Error::InvalidExpiry);
+        }
+
+        let id = next_id(&env, DataKey::NextBudgetId);
+        let mut codes: Vec<String> = Vec::new(&env);
+        let mut allocated_sum: i128 = 0;
+        for (code, amount) in lines.iter() {
+            if amount < 0 {
+                return Err(Error::InvalidAmount);
+            }
+            if codes.contains(&code) {
+                return Err(Error::DuplicateLine);
+            }
+            allocated_sum = allocated_sum.checked_add(amount).ok_or(Error::InvalidAmount)?;
+            codes.push_back(code.clone());
+            let line = Line { code: code.clone(), allocated: amount, committed: 0, spent: 0 };
+            set_persistent(&env, &DataKey::Line(id, code), &line);
+        }
+        if allocated_sum > total {
+            return Err(Error::AllocationExceedsTotal);
+        }
+
+        let budget = Budget {
+            id,
+            name,
+            institution: institution.clone(),
+            created_by: authority,
+            fiscal_year,
+            total,
+            expires_at,
+            status: BudgetStatus::Draft,
+            line_codes: codes,
+        };
+        set_persistent(&env, &DataKey::Budget(id), &budget);
+        BudgetCreated { budget_id: id, institution, total, fiscal_year }.publish(&env);
+        Ok(id)
+    }
+
+    /// La Contraloría aprueba el presupuesto: desde ahí las unidades
+    /// presupuestarias quedan emitidas y se pueden ejecutar.
+    pub fn approve_budget(env: Env, budget_id: u64) -> Result<(), Error> {
+        admin(&env).require_auth();
+        let mut budget = load_budget(&env, budget_id)?;
+        if budget.status != BudgetStatus::Draft {
+            return Err(Error::BudgetNotDraft);
+        }
+        budget.status = BudgetStatus::Approved;
+        set_persistent(&env, &DataKey::Budget(budget_id), &budget);
+        BudgetApproved { budget_id, total: budget.total }.publish(&env);
+        Ok(())
+    }
+
+    /// Modificación presupuestaria: mover saldo libre entre partidas. Solo la
+    /// Contraloría puede hacerlo; la institución no mueve recursos sola.
+    pub fn modify_budget(
+        env: Env,
+        budget_id: u64,
+        from_code: String,
+        to_code: String,
+        amount: i128,
+    ) -> Result<(), Error> {
+        admin(&env).require_auth();
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let budget = load_budget(&env, budget_id)?;
+        if budget.status == BudgetStatus::Closed {
+            return Err(Error::BudgetNotApproved);
+        }
+        let mut from = load_line(&env, budget_id, &from_code)?;
+        let mut to = load_line(&env, budget_id, &to_code)?;
+        if from.available() < amount {
+            return Err(Error::InsufficientBudget);
+        }
+        from.allocated -= amount;
+        to.allocated += amount;
+        set_persistent(&env, &DataKey::Line(budget_id, from_code.clone()), &from);
+        set_persistent(&env, &DataKey::Line(budget_id, to_code.clone()), &to);
+        BudgetModified { budget_id, from_line: from_code, to_line: to_code, amount }.publish(&env);
+        Ok(())
+    }
+
+    /// Cierra el período. Lo no ejecutado se reporta como quemado.
+    pub fn close_budget(env: Env, budget_id: u64) -> Result<i128, Error> {
+        admin(&env).require_auth();
+        let mut budget = load_budget(&env, budget_id)?;
+        if budget.status != BudgetStatus::Approved {
+            return Err(Error::BudgetNotApproved);
+        }
+        let mut spent: i128 = 0;
+        for code in budget.line_codes.iter() {
+            spent += load_line(&env, budget_id, &code)?.spent;
+        }
+        let burned = budget.total - spent;
+        budget.status = BudgetStatus::Closed;
+        set_persistent(&env, &DataKey::Budget(budget_id), &budget);
+        BudgetClosed { budget_id, burned }.publish(&env);
+        Ok(burned)
+    }
+
+    pub fn get_budget(env: Env, budget_id: u64) -> Option<Budget> {
+        get_persistent(&env, &DataKey::Budget(budget_id))
+    }
+
+    pub fn get_line(env: Env, budget_id: u64, code: String) -> Option<Line> {
+        get_persistent(&env, &DataKey::Line(budget_id, code))
+    }
+
+    // ── Gastos ──
+
+    /// La institución solicita un pago a un proveedor contra una partida.
+    /// Aquí se aplican las validaciones obligatorias del protocolo.
+    pub fn request_expense(
+        env: Env,
+        institution: Address,
+        budget_id: u64,
+        line_code: String,
+        supplier: Address,
+        amount: i128,
+        invoice_hash: BytesN<32>,
+        description: String,
+    ) -> Result<u64, Error> {
+        institution.require_auth();
+        require_role(&env, &institution, Role::Institution)?;
+        require_role(&env, &supplier, Role::Supplier)?;
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        let budget = load_live_budget(&env, budget_id)?;
+        if budget.institution != institution {
+            return Err(Error::NotAuthorized);
+        }
+        let invoice_key = DataKey::Invoice(invoice_hash.clone());
+        if env.storage().persistent().has(&invoice_key) {
+            return Err(Error::InvoiceAlreadyUsed);
+        }
+        let mut line = load_line(&env, budget_id, &line_code)?;
+        if line.available() < amount {
+            return Err(Error::InsufficientBudget);
+        }
+
+        line.committed += amount;
+        set_persistent(&env, &DataKey::Line(budget_id, line_code.clone()), &line);
+
+        let id = next_id(&env, DataKey::NextExpenseId);
+        set_persistent(&env, &invoice_key, &id);
+        let now = env.ledger().timestamp();
+        let expense = Expense {
+            id,
+            budget_id,
+            line_code: line_code.clone(),
+            supplier: supplier.clone(),
+            amount,
+            invoice_hash: invoice_hash.clone(),
+            description,
+            status: ExpenseStatus::Requested,
+            risk_score: 0,
+            note: String::from_str(&env, ""),
+            requested_at: now,
+            updated_at: now,
+        };
+        set_persistent(&env, &DataKey::Expense(id), &expense);
+        ExpenseRequested { expense_id: id, budget_id, supplier, line_code, amount, invoice_hash }
+            .publish(&env);
+        Ok(id)
+    }
+
+    /// La Contraloría revisa la solicitud con el puntaje del motor de IA.
+    /// Un gasto de riesgo alto solo se aprueba con una justificación escrita.
+    pub fn review_expense(
+        env: Env,
+        expense_id: u64,
+        approve: bool,
+        risk_score: u32,
+        note: String,
+    ) -> Result<(), Error> {
+        admin(&env).require_auth();
+        if risk_score > 100 {
+            return Err(Error::InvalidRiskScore);
+        }
+        let mut expense = load_expense(&env, expense_id)?;
+        if expense.status != ExpenseStatus::Requested {
+            return Err(Error::InvalidExpenseStatus);
+        }
+        if approve && risk_score >= HIGH_RISK && note.len() == 0 {
+            return Err(Error::JustificationRequired);
+        }
+
+        if approve {
+            expense.status = ExpenseStatus::Approved;
+        } else {
+            let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
+            line.committed -= expense.amount;
+            set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+            expense.status = ExpenseStatus::Rejected;
+        }
+        expense.risk_score = risk_score;
+        expense.note = note.clone();
+        expense.updated_at = env.ledger().timestamp();
+        set_persistent(&env, &DataKey::Expense(expense_id), &expense);
+        ExpenseReviewed { expense_id, approved: approve, risk_score, note }.publish(&env);
+        Ok(())
+    }
+
+    /// La institución ejecuta un gasto aprobado: el contrato paga al proveedor
+    /// con el activo de Stellar y la partida queda consumida.
+    pub fn execute_expense(env: Env, institution: Address, expense_id: u64) -> Result<(), Error> {
+        institution.require_auth();
+        require_role(&env, &institution, Role::Institution)?;
+        let mut expense = load_expense(&env, expense_id)?;
+        if expense.status != ExpenseStatus::Approved {
+            return Err(Error::InvalidExpenseStatus);
+        }
+        let budget = load_live_budget(&env, expense.budget_id)?;
+        if budget.institution != institution {
+            return Err(Error::NotAuthorized);
+        }
+        // El proveedor pudo ser inhabilitado entre la aprobación y el pago.
+        require_role(&env, &expense.supplier, Role::Supplier)?;
+
+        let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
+        line.committed -= expense.amount;
+        line.spent += expense.amount;
+        set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+
+        expense.status = ExpenseStatus::Executed;
+        expense.updated_at = env.ledger().timestamp();
+        set_persistent(&env, &DataKey::Expense(expense_id), &expense);
+
+        let token_id: Address = env.storage().instance().get(&DataKey::Token).unwrap();
+        token::Client::new(&env, &token_id).transfer(
+            &env.current_contract_address(),
+            &expense.supplier,
+            &expense.amount,
+        );
+        ExpenseExecuted { expense_id, supplier: expense.supplier, amount: expense.amount }
+            .publish(&env);
+        Ok(())
+    }
+
+    pub fn get_expense(env: Env, expense_id: u64) -> Option<Expense> {
+        get_persistent(&env, &DataKey::Expense(expense_id))
+    }
+
+    /// Devuelve el id del gasto que ya usó esta factura, si existe.
+    pub fn invoice_used(env: Env, invoice_hash: BytesN<32>) -> Option<u64> {
+        get_persistent(&env, &DataKey::Invoice(invoice_hash))
+    }
+
+    pub fn admin(env: Env) -> Address {
+        admin(&env)
+    }
+
+    pub fn payment_token(env: Env) -> Address {
+        env.storage().instance().get(&DataKey::Token).unwrap()
+    }
+}
+
+// ─────────────────────────── Auxiliares ──────────────────────────
+
+fn admin(env: &Env) -> Address {
+    env.storage().instance().get(&DataKey::Admin).unwrap()
+}
+
+fn next_id(env: &Env, key: DataKey) -> u64 {
+    let id: u64 = env.storage().instance().get(&key).unwrap();
+    env.storage().instance().set(&key, &(id + 1));
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    id
+}
+
+fn set_persistent<V>(env: &Env, key: &DataKey, value: &V)
+where
+    V: soroban_sdk::IntoVal<Env, soroban_sdk::Val>,
+{
+    env.storage().persistent().set(key, value);
+    env.storage().persistent().extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+fn get_persistent<V>(env: &Env, key: &DataKey) -> Option<V>
+where
+    V: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>,
+{
+    env.storage().persistent().get(key)
+}
+
+fn require_role(env: &Env, actor: &Address, role: Role) -> Result<(), Error> {
+    let record: Actor =
+        get_persistent(env, &DataKey::Actor(actor.clone())).ok_or(Error::ActorNotFound)?;
+    if !record.active {
+        return Err(Error::ActorInactive);
+    }
+    if record.role != role {
+        return Err(Error::WrongRole);
+    }
+    Ok(())
+}
+
+fn load_budget(env: &Env, id: u64) -> Result<Budget, Error> {
+    get_persistent(env, &DataKey::Budget(id)).ok_or(Error::BudgetNotFound)
+}
+
+/// Presupuesto aprobado y dentro de su período fiscal.
+fn load_live_budget(env: &Env, id: u64) -> Result<Budget, Error> {
+    let budget = load_budget(env, id)?;
+    if budget.status != BudgetStatus::Approved {
+        return Err(Error::BudgetNotApproved);
+    }
+    if env.ledger().timestamp() > budget.expires_at {
+        return Err(Error::BudgetExpired);
+    }
+    Ok(budget)
+}
+
+fn load_line(env: &Env, budget_id: u64, code: &String) -> Result<Line, Error> {
+    get_persistent(env, &DataKey::Line(budget_id, code.clone())).ok_or(Error::LineNotFound)
+}
+
+fn load_expense(env: &Env, id: u64) -> Result<Expense, Error> {
+    get_persistent(env, &DataKey::Expense(id)).ok_or(Error::ExpenseNotFound)
+}
+
+mod test;
