@@ -560,6 +560,13 @@ impl Aerarium {
         get_persistent(&env, &DataKey::Invoice(invoice_hash))
     }
 
+    /// Cantidad de presupuestos y gastos creados (los ids van de 1 a n).
+    pub fn counts(env: Env) -> (u64, u64) {
+        let budgets: u64 = env.storage().instance().get(&DataKey::NextBudgetId).unwrap();
+        let expenses: u64 = env.storage().instance().get(&DataKey::NextExpenseId).unwrap();
+        (budgets - 1, expenses - 1)
+    }
+
     pub fn admin(env: Env) -> Address {
         admin(&env)
     }
