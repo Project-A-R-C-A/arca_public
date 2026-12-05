@@ -4,13 +4,15 @@
 
 **Tu trabajo en una frase:** que la demo se vea como un producto, no como un prototipo, y que las firmas salgan de una wallet real.
 
+> **Prioridad 1:** el diseño de la portada y del explorador según [oscar-frontend.md](oscar-frontend.md). La demo ahora es una sola pantalla; las demás rutas quedan para el sprint.
+
 ## Lo que ya existe
 
 `apps/web` funciona de punta a punta contra Testnet:
 
 | Ruta | Quién | Qué hace |
 |---|---|---|
-| `/` | Todos | Landing con estadísticas en vivo |
+| `/` | Todos | **La demo**: reglas del fondo, cinco intentos de pago y los pagos públicos |
 | `/explorar` | Ciudadanía | Presupuestos y todas las solicitudes |
 | `/explorar/[id]` | Ciudadanía | Partidas, línea de tiempo con enlaces a cada transacción |
 | `/fiscalizador` | Órgano fiscalizador | Pendientes con puntaje de riesgo; aprobar o rechazar |
@@ -22,7 +24,7 @@ El diseño es **provisional**: Tailwind con 6 colores en `src/app/globals.css` (
 ## Tareas
 
 - [ ] **Identidad:** nombre definitivo: **Arca** ✅. Faltan logo y paleta. Cambiá los colores en `@theme` de `globals.css` y todo se actualiza.
-- [ ] **Pulir las pantallas** en este orden: `/fiscalizador` (es el centro de la demo), `/ejecutor/muni`, `/explorar/[id]` y `/`. Podés usar shadcn/ui si te sirve.
+- [ ] **Diseño de la demo** según [oscar-frontend.md](oscar-frontend.md): primero tipografía y color, después `/` y después `/explorar`.
 - [ ] **Stellar Wallets Kit** (`@creit.tech/stellar-wallets-kit`) en `/fiscalizador`:
   1. botón "Conectar wallet" (Freighter, xBull, Albedo…);
   2. el servidor arma y simula la transacción y le devuelve el XDR al navegador;
