@@ -3,14 +3,13 @@ import { Suspense } from "react";
 import { DemoPanel } from "@/components/demo-panel";
 import { Card, LineBar, Loading } from "@/components/ui";
 import { dep, liveChainState } from "@/lib/chain";
+import { demoBudget } from "@/lib/demo";
 import { addrUrl, crcShort, fmtDate, paidAmount, txUrl } from "@/lib/format";
-
-const BUDGET_ID = 1;
 
 /** Las reglas del fondo tal como están guardadas en el contrato ahora mismo. */
 async function FundRules() {
   const s = await liveChainState();
-  const b = s.budgets.find((x) => x.id === BUDGET_ID);
+  const b = demoBudget(s);
   if (!b) return <p className="text-sm text-muted">El presupuesto de la demo no está desplegado.</p>;
   const suppliers = Object.values(s.actors).filter((a) => a.role === "Supplier" && a.active);
   return (

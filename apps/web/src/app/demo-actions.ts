@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Keypair } from "@stellar/stellar-sdk";
 
 import { ContractError, getChainState, invoke, signers, sv } from "@/lib/chain";
+import { DEMO_LINE, DEMO_PAYMENT, demoBudget, ensureDemoFunds } from "@/lib/demo";
 
 /** Los intentos de pago que muestra la demo: uno que cumple las reglas y cuatro que no. */
 export type Scenario = "valid" | "unknown_supplier" | "over_budget" | "wrong_line" | "reused_invoice";
@@ -18,14 +19,17 @@ export type DemoResult =
       scenario: Scenario;
       expenseId: number;
       supplier: string;
+      supplierAddress: string;
+      balanceBefore: number;
+      balanceAfter: number;
+      lineCode: string;
+      invoiceHash: string;
       amount: number;
       paid: number;
       steps: DemoStep[];
     }
   | { ok: false; scenario: Scenario; rule: string; message: string };
 
-const BUDGET_ID = 1;
-const LINE = "5.02.02 Vías de comunicación";
 
 const RULE: Record<Exclude<Scenario, "valid">, string> = {
   unknown_supplier: "Solo se le paga a proveedores autorizados",
@@ -39,19 +43,34 @@ const RULE: Record<Exclude<Scenario, "valid">, string> = {
  * no este servidor: si una regla no se cumple, la transacción no pasa y no se mueve ni un colón.
  */
 export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
+  if (scenario === "valid") {
+    try {
+      await ensureDemoFunds();
+    } catch (err) {
+      console.error("No se pudo renovar el presupuesto de la demo", err);
+    }
+  }
   const s = await getChainState();
-  const budget = s.budgets.find((b) => b.id === BUDGET_ID);
-  const line = budget?.lines.find((l) => l.code === LINE);
+  const budget = demoBudget(s);
+  const line = budget?.lines.find((l) => l.code === DEMO_LINE);
   const supplierAddr = Object.values(s.actors).find((a) => a.role === "Supplier" && a.active && a.name.startsWith("Constructora"))?.address;
   if (!budget || !line || !supplierAddr) {
     return { ok: false, scenario, rule: "Demo", message: "No encontré el presupuesto de la demo. Corré scripts/deploy-testnet.sh." };
   }
+  const BUDGET_ID = budget.id;
 
   let supplier = supplierAddr;
-  let lineCode = LINE;
-  let amount = 2_000_000;
+  let lineCode = DEMO_LINE;
+  let amount = DEMO_PAYMENT;
   let invoice = createHash("sha256").update(`factura-demo|${Date.now()}|${randomBytes(8).toString("hex")}`).digest("hex");
-  let description = "Señalización vial ruta 1-01-045";
+  const WORKS = [
+    "Señalización vial ruta 1-01-045",
+    "Demarcación de pasos peatonales frente a la escuela",
+    "Reparación de alcantarilla en calle Los Pinos",
+    "Bacheo de emergencia en ruta cantonal 1-01-012",
+    "Barandas de seguridad en el puente del río Seco",
+  ];
+  let description = WORKS[Math.floor(Math.random() * WORKS.length)];
 
   if (scenario === "unknown_supplier") {
     supplier = Keypair.random().publicKey();
@@ -63,7 +82,7 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
     lineCode = "2.99.99 Gastos de representación";
     description = "Gasto en una partida que el presupuesto no tiene";
   } else if (scenario === "reused_invoice") {
-    const used = s.expenses.find((e) => e.budgetId === BUDGET_ID && e.invoiceHash);
+    const used = s.expenses.find((e) => e.invoiceHash);
     if (used) invoice = used.invoiceHash;
     description = "Cobrar otra vez una factura ya pagada";
   }
@@ -95,12 +114,18 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
     steps.push({ label: "El contrato le pagó directo al proveedor", hash: pay.hash });
 
     updateTag("chain");
-    const exp = (await getChainState()).expenses.find((e) => e.id === expenseId);
+    const after = await getChainState();
+    const exp = after.expenses.find((e) => e.id === expenseId);
     return {
       ok: true,
       scenario,
       expenseId,
       supplier: s.actors[supplier]?.name ?? supplier,
+      supplierAddress: supplier,
+      balanceBefore: s.balances[supplier] ?? 0,
+      balanceAfter: after.balances[supplier] ?? 0,
+      lineCode,
+      invoiceHash: invoice,
       amount,
       paid: exp ? amount - exp.retained : amount,
       steps,

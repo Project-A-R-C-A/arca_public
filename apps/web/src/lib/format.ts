@@ -62,8 +62,8 @@ export const EVENT_LABEL: Record<string, string> = {
   budget_approved: "Presupuesto aprobado",
   budget_modified: "Modificación presupuestaria",
   budget_closed: "Presupuesto cerrado",
-  expense_requested: "Solicitud de pago",
-  expense_reviewed: "Revisión del fiscalizador",
+  expense_requested: "Reglas validadas por el contrato",
+  expense_reviewed: "Autorización",
   expense_executed: "Pago ejecutado",
   delivery_confirmed: "Acta de recepción",
   retention_withheld: "Retención denegada",
@@ -93,3 +93,10 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   20: "La fecha de vencimiento ya pasó.",
   21: "Para no liberar la retención hay que escribir el motivo.",
 };
+
+/** Estado simple para el público: pendiente, rechazado o pagado (los detalles de retención quedan para los sprints). */
+export function publicStatus(status: string): { label: string; className: string } {
+  if (status === "Requested" || status === "Approved") return { label: "Pendiente", className: "bg-amber-50 text-amber-800" };
+  if (status === "Rejected") return { label: "Rechazado", className: "bg-rose-50 text-rose-800" };
+  return { label: "Pagado", className: "bg-emerald-50 text-emerald-800" };
+}
