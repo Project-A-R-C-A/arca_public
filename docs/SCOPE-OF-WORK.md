@@ -20,7 +20,7 @@
 ## 03 · Elegibilidad (por confirmar)
 
 - Participación en el capítulo de Stellar Costa Rica: **pendiente, hay que contactar al Chapter Lead.**
-- ¿Construyen sobre Stellar? **Sí.** Contrato Soroban con 15 tests, [desplegado en Testnet](https://stellar.expert/explorer/testnet/contract/CDENXPP5WGQUJ5FMIVQG5DBMFIXLFSKF2QYNAWEBY2B7TZM5BRETC254) con una web que solicita, revisa y paga.
+- ¿Construyen sobre Stellar? **Sí.** Contrato Soroban con 15 tests, [desplegado en Testnet](https://stellar.expert/explorer/testnet/contract/CB432CI5ABU5UVGJOBK5LG4XUSIITFV4WFOC4NUX7Z6YZINHAJZVD66U) con una web que solicita, revisa y paga.
 - Etapa: **idea o prototipo**, que pasa a **MVP con usuarios de prueba** con el sprint.
 - Evidencia de usuarios: validación con la Contraloría General de la República (pendiente documentar) y conversaciones con cooperación y municipalidades (pendiente).
 - Instawards previos: **ninguno** (confirmar que nadie del equipo tiene uno activo ni otro proyecto SCF en ejecución).

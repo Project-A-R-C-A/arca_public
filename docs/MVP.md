@@ -19,7 +19,7 @@ El objetivo de la demo es mostrar **un ciclo completo** sobre Stellar Testnet, i
 | Capa | En el MVP | Responsable | Estado |
 |---|---|---|---|
 | **Contrato Soroban** (`contracts/aerarium`) | Identidad y roles, presupuestos con partidas, modificaciones, cierre con quema, solicitud → revisión → pago con un activo de Stellar, eventos | Josué Valles | ✅ Escrito, 15 tests pasan |
-| **Despliegue Testnet** | Colón de prueba (SAC), contrato, cuentas demo y datos (`scripts/deploy-testnet.sh`) | Josué Valles | ✅ [Contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CDENXPP5WGQUJ5FMIVQG5DBMFIXLFSKF2QYNAWEBY2B7TZM5BRETC254) |
+| **Despliegue Testnet** | Colón de prueba (SAC), contrato, cuentas demo y datos (`scripts/deploy-testnet.sh`) | Josué Valles | ✅ [Contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CB432CI5ABU5UVGJOBK5LG4XUSIITFV4WFOC4NUX7Z6YZINHAJZVD66U) |
 | **Riesgo** | Reglas base en TypeScript dentro de la web (ya funcionan). Motor de IA opcional por `RISK_ENGINE_URL` | Joaquín | Reglas ✅, IA pendiente |
 | **Web** (`apps/web`) | Fiscalizador (gastos, presupuestos, actores), Financiador, Ejecutor (muni y ONG), Proveedor y Explorador público. Cada función del contrato tiene su pantalla. Firma el servidor con cuentas de Testnet | Oscar (diseño) + Josué Valles | ✅ Funciona, falta diseño y wallet |
 | **Eventos e indexador** | La web lee los eventos por RPC y los copia a Postgres con vistas SQL para reportes y para la IA. Sin base, sigue leyendo del RPC | Josué Valles | ✅ |
