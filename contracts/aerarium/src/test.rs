@@ -109,6 +109,7 @@ fn full_cycle_pays_supplier_and_consumes_line() {
     assert_eq!((line.spent, line.committed, line.available()), (25 * M, 0, 55 * M));
     assert_eq!(t.client.get_expense(&id).unwrap().status, ExpenseStatus::Executed);
     assert_eq!(t.client.invoice_used(&invoice(e, 1)), Some(id));
+    assert_eq!(t.client.counts(), (1, 1));
 }
 
 #[test]
