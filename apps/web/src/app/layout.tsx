@@ -13,15 +13,11 @@ export const metadata: Metadata = {
     "El dinero entregado con un fin solo puede gastarse en ese fin: control preventivo, fiscalización con IA y transparencia verificable en Stellar.",
 };
 
+// La demo muestra una sola funcionalidad. Las páginas por rol siguen en el código (/fiscalizador, /ejecutor, /financiador,
+// /proveedor, /reportes, /verificar) pero salen del menú hasta los siguientes sprints.
 const NAV = [
-  { href: "/explorar", label: "Explorador público" },
-  { href: "/financiador/autoridad", label: "Financiador" },
-  { href: "/fiscalizador", label: "Fiscalizador" },
-  { href: "/ejecutor/muni", label: "Municipalidad" },
-  { href: "/ejecutor/ong", label: "ONG" },
-  { href: "/proveedor", label: "Proveedor" },
-  { href: "/reportes", label: "Reportes" },
-  { href: "/verificar", label: "Verificar factura" },
+  { href: "/", label: "Demo" },
+  { href: "/explorar", label: "Seguir el dinero" },
 ];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
