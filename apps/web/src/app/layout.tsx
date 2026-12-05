@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 
 const NAV = [
   { href: "/explorar", label: "Explorador público" },
+  { href: "/financiador/autoridad", label: "Financiador" },
   { href: "/fiscalizador", label: "Fiscalizador" },
   { href: "/ejecutor/muni", label: "Municipalidad" },
   { href: "/ejecutor/ong", label: "ONG" },

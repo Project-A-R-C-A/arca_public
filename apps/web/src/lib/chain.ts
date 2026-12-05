@@ -2,9 +2,11 @@
 import {
   Account,
   Address,
+  Asset,
   BASE_FEE,
   Contract,
   Keypair,
+  Operation,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -12,9 +14,13 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 
+import { getDb } from "./db";
 import deployment from "./deployment.json";
+import { fetchEvents } from "./events";
 import { CONTRACT_ERRORS } from "./format";
+import { eventsFromDb, syncEvents } from "./indexer";
 import type { Actor, Budget, ChainEvent, ChainState, Expense, Line } from "./types";
 
 export const dep = deployment;
@@ -33,6 +39,11 @@ export const sv = {
   bool: (b: boolean) => nativeToScVal(b, { type: "bool" }),
   colones: (c: number) => nativeToScVal(BigInt(Math.round(c)) * BigInt(UNIT), { type: "i128" }),
   bytes32: (hex: string) => xdr.ScVal.scvBytes(Buffer.from(hex, "hex")),
+  /** Enum sin datos de Soroban (`Role::Supplier`): un vec con el nombre como símbolo. */
+  role: (r: "Authority" | "Institution" | "Supplier") => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(r)]),
+  /** `Vec<(String, i128)>`: cada tupla es un vec de dos elementos. */
+  lines: (lines: { code: string; amount: number }[]): xdr.ScVal =>
+    xdr.ScVal.scvVec(lines.map((l) => xdr.ScVal.scvVec([sv.str(l.code), sv.colones(l.amount)]))),
 };
 
 // ───────────── Lectura (simulación, sin firmar) ─────────────
@@ -120,47 +131,26 @@ async function balance(address: string): Promise<number> {
   }
 }
 
-function plain(v: unknown): string | number | boolean {
-  if (typeof v === "bigint") return Number(v);
-  if (typeof v === "number" || typeof v === "boolean" || typeof v === "string") return v;
-  if (v instanceof Uint8Array) return Buffer.from(v).toString("hex");
-  if (Array.isArray(v)) return v.map(String).join(", ");
-  return String(v);
-}
-
-/** Eventos del contrato, en orden. El RPC público guarda unos 7 días. */
-async function readEvents(): Promise<ChainEvent[]> {
-  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [dep.contractId] }];
-  const out: ChainEvent[] = [];
-  try {
-    let res = await server.getEvents({ filters, startLedger: dep.startLedger, limit: 200 });
-    for (let page = 0; page < 10; page++) {
-      for (const e of res.events) {
-        const topics = e.topic.map((t) => scValToNative(t));
-        const value = scValToNative(e.value) as Raw;
-        const data: ChainEvent["data"] = {};
-        if (value && typeof value === "object" && !Array.isArray(value)) {
-          for (const [k, v] of Object.entries(value)) data[k] = plain(v);
-        }
-        // Algunos eventos llevan una dirección como segundo topic (institución o proveedor).
-        if (topics[2] !== undefined) data.party = plain(topics[2]);
-        out.push({
-          id: e.id,
-          kind: String(topics[0]),
-          ledger: e.ledger,
-          closedAt: e.ledgerClosedAt,
-          txHash: e.txHash,
-          ref: topics[1] === undefined ? "" : String(plain(topics[1])),
-          data,
-        });
-      }
-      if (res.events.length < 200) break;
-      res = await server.getEvents({ filters, cursor: res.cursor, limit: 200 });
+/**
+ * Eventos del contrato, en orden. Con base de datos: sincroniza lo nuevo y lee
+ * el historial completo de Postgres. Sin base (o si falla): lee del RPC, que
+ * guarda unos 7 días.
+ */
+async function readEvents(): Promise<{ events: ChainEvent[]; source: "db" | "rpc" }> {
+  if (getDb()) {
+    try {
+      await syncEvents();
+      return { events: await eventsFromDb(), source: "db" };
+    } catch (err) {
+      console.error("Indexador no disponible, leo del RPC:", err);
     }
+  }
+  try {
+    return { events: (await fetchEvents()).events, source: "rpc" };
   } catch (err) {
     console.error("No se pudieron leer los eventos:", err);
+    return { events: [], source: "rpc" };
   }
-  return out;
 }
 
 const ADMIN_ACTOR: Actor = {
@@ -171,13 +161,23 @@ const ADMIN_ACTOR: Actor = {
   active: true,
 };
 
+/**
+ * Para páginas: el estado de la cadena siempre se resuelve al pedir la página,
+ * nunca en el build (el caché dura menos de 5 minutos). `connection()` lo deja
+ * explícito y evita que Next intente prerenderizarlo.
+ */
+export async function liveChainState(): Promise<ChainState> {
+  await connection();
+  return getChainState();
+}
+
 /** Todo el estado que usa la web. Cacheado unos segundos; las acciones lo invalidan. */
 export async function getChainState(): Promise<ChainState> {
   "use cache";
   cacheTag("chain");
   cacheLife({ stale: 5, revalidate: 10, expire: 120 });
 
-  const [counts, events, treasury] = await Promise.all([
+  const [counts, { events, source }, treasury] = await Promise.all([
     read(aerarium, "counts") as Promise<[bigint, bigint]>,
     readEvents(),
     balance(dep.contractId),
@@ -185,22 +185,27 @@ export async function getChainState(): Promise<ChainState> {
   const [nb, ne] = counts.map(Number);
   const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
+  // Actores: los del despliegue más los que se registraron después (eventos).
   const addresses = [
-    dep.actors.autoridad,
-    dep.actors.cooperacion,
-    dep.actors.muni,
-    dep.actors.ong,
-    ...dep.actors.proveedores,
+    ...new Set([
+      dep.actors.autoridad,
+      dep.actors.cooperacion,
+      dep.actors.muni,
+      dep.actors.ong,
+      ...dep.actors.proveedores,
+      ...events.filter((e) => e.kind === "actor_registered").map((e) => e.ref),
+    ]),
   ];
-  const [budgets, expenses, actorList, supplierBalances] = await Promise.all([
+  const [budgets, expenses, actorList] = await Promise.all([
     Promise.all(range(nb).map(readBudget)),
     Promise.all(range(ne).map(readExpense)),
     Promise.all(addresses.map(readActor)),
-    Promise.all(dep.actors.proveedores.map(balance)),
   ]);
 
   const actors: Record<string, Actor> = { [ADMIN_ACTOR.address]: ADMIN_ACTOR };
   for (const a of actorList) if (a) actors[a.address] = a;
+  const suppliers = Object.values(actors).filter((a) => a.role === "Supplier").map((a) => a.address);
+  const supplierBalances = await Promise.all(suppliers.map(balance));
 
   return {
     contractId: dep.contractId,
@@ -208,8 +213,9 @@ export async function getChainState(): Promise<ChainState> {
     budgets: budgets.filter((b): b is Budget => b !== null),
     expenses: expenses.filter((e): e is Expense => e !== null),
     events,
+    eventSource: source,
     treasury,
-    balances: Object.fromEntries(dep.actors.proveedores.map((a, i) => [a, supplierBalances[i]])),
+    balances: Object.fromEntries(suppliers.map((a, i) => [a, supplierBalances[i]])),
   };
 }
 
@@ -232,9 +238,22 @@ function signer(envName: string): Keypair {
   return Keypair.fromSecret(secret);
 }
 
+/** Financiadores de la demo: quienes crean presupuestos (rol Authority). */
+export const FUNDERS = {
+  autoridad: { address: dep.actors.autoridad, secretEnv: "AUTORIDAD_SECRET" },
+  cooperacion: { address: dep.actors.cooperacion, secretEnv: "COOPERACION_SECRET" },
+} as const;
+export type FunderSlug = keyof typeof FUNDERS;
+
+export function isFunder(slug: string): slug is FunderSlug {
+  return slug in FUNDERS;
+}
+
 export const signers = {
   fiscalizador: () => signer("CONTRALORIA_SECRET"),
   executor: (slug: ExecutorSlug) => signer(EXECUTORS[slug].secretEnv),
+  funder: (slug: FunderSlug) => signer(FUNDERS[slug].secretEnv),
+  emisor: () => signer("EMISOR_SECRET"),
 };
 
 export class ContractError extends Error {}
@@ -247,11 +266,11 @@ function explain(err: unknown): string {
 }
 
 /** Firma, envía y espera la confirmación. Devuelve el hash y el valor de retorno. */
-export async function invoke(kp: Keypair, method: string, args: xdr.ScVal[]) {
+export async function invoke(kp: Keypair, method: string, args: xdr.ScVal[], contract: Contract = aerarium) {
   try {
     const source = await server.getAccount(kp.publicKey());
     const built = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: dep.networkPassphrase })
-      .addOperation(aerarium.call(method, ...args))
+      .addOperation(contract.call(method, ...args))
       .setTimeout(60)
       .build();
     const tx = await server.prepareTransaction(built);
@@ -266,4 +285,39 @@ export async function invoke(kp: Keypair, method: string, args: xdr.ScVal[]) {
   } catch (err) {
     throw new ContractError(explain(err));
   }
+}
+
+/**
+ * Simula el depósito del financiador: el emisor del CRC de prueba acuña
+ * colones en la tesorería del contrato. En producción sería un depósito real
+ * por medio de un anchor.
+ */
+export async function depositToTreasury(amount: number) {
+  return invoke(signers.emisor(), "mint", [sv.address(dep.contractId), sv.colones(amount)], token);
+}
+
+/**
+ * Crea una cuenta de Testnet para un proveedor nuevo: la fondea con Friendbot
+ * y le abre la trustline del CRC para que pueda recibir pagos. La llave
+ * secreta se descarta: el proveedor solo recibe, no firma nada en la demo.
+ */
+export async function createSupplierAccount(): Promise<string> {
+  const kp = Keypair.random();
+  const fund = await fetch(`https://friendbot.stellar.org?addr=${kp.publicKey()}`);
+  if (!fund.ok) throw new ContractError("Friendbot no pudo fondear la cuenta de prueba. Probá de nuevo.");
+  try {
+    const source = await server.getAccount(kp.publicKey());
+    const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: dep.networkPassphrase })
+      .addOperation(Operation.changeTrust({ asset: new Asset(dep.token.code, dep.token.issuer) }))
+      .setTimeout(60)
+      .build();
+    tx.sign(kp);
+    const sent = await server.sendTransaction(tx);
+    if (sent.status === "ERROR") throw new Error("La red rechazó la trustline");
+    const res = await server.pollTransaction(sent.hash, { attempts: 30 });
+    if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`Trustline: ${res.status}`);
+  } catch (err) {
+    throw new ContractError(explain(err));
+  }
+  return kp.publicKey();
 }
