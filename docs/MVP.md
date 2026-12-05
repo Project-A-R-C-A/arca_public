@@ -21,15 +21,15 @@ El objetivo de la demo es mostrar **un ciclo completo** sobre Stellar Testnet, i
 | **Contrato Soroban** (`contracts/aerarium`) | Identidad y roles, presupuestos con partidas, modificaciones, cierre con quema, solicitud → revisión → pago con un activo de Stellar, eventos | Josué Valles | ✅ Escrito, 15 tests pasan |
 | **Despliegue Testnet** | Colón de prueba (SAC), contrato, cuentas demo y datos (`scripts/deploy-testnet.sh`) | Josué Valles | ✅ [Contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CDENXPP5WGQUJ5FMIVQG5DBMFIXLFSKF2QYNAWEBY2B7TZM5BRETC254) |
 | **Riesgo** | Reglas base en TypeScript dentro de la web (ya funcionan). Motor de IA opcional por `RISK_ENGINE_URL` | Oscar Wu | Reglas ✅, IA pendiente |
-| **Web** (`apps/web`) | Fiscalizador, Ejecutor (muni y ONG), Proveedor y Explorador público. Firma el servidor con cuentas de Testnet | Oscar (diseño) + Josué Valles | ✅ Funciona, falta diseño y wallet |
-| **Eventos** | La web lee los eventos del contrato por RPC (`getEvents`) para la línea de tiempo | Josué Valles | ✅ |
+| **Web** (`apps/web`) | Fiscalizador (gastos, presupuestos, actores), Financiador, Ejecutor (muni y ONG), Proveedor y Explorador público. Cada función del contrato tiene su pantalla. Firma el servidor con cuentas de Testnet | Oscar (diseño) + Josué Valles | ✅ Funciona, falta diseño y wallet |
+| **Eventos e indexador** | La web lee los eventos por RPC y los copia a Postgres con vistas SQL para reportes y para la IA. Sin base, sigue leyendo del RPC | Josué Valles | ✅ |
 | **Landing y marca** | Una página: problema, solución, clientes y enlace a la demo | Oscar | Pendiente |
 
 ## Decisiones para llegar a tiempo
 
 - **Un solo contrato** en lugar de cuatro. Identidad, presupuesto, unidades y gastos están en módulos del mismo contrato. Separarlos en varios contratos queda como entregable del Instaward.
 - **Las unidades presupuestarias son saldos internos sin función de transferencia.** No hace falta un token SEP-41 propio para mostrar que no circulan. El dinero sí es un activo real de Stellar (SAC), en un colón de prueba.
-- **Sin backend aparte ni base de datos en la hackathon.** La cadena es la base de datos: la web lee el contrato y sus eventos directo por RPC, y escribe con server actions. Los PDF de facturas solo se hashean en el navegador y no se suben.
+- **Sin backend aparte en la hackathon.** La cadena es la fuente de verdad: la web lee el contrato por RPC y escribe con server actions. Postgres solo guarda una copia de los eventos (el RPC los borra a los 7 días) y es opcional. Los PDF de facturas solo se hashean en el navegador y no se suben.
 - **Firma el servidor** con cuentas de Testnet para que la demo no dependa de una extensión. La wallet (Stellar Wallets Kit) se agrega si da tiempo; si no, va al sprint.
 - **La IA da un puntaje, no decide.** El contrato hace cumplir las reglas obligatorias; la IA solo señala qué conviene revisar y la decisión la toma una persona.
 
