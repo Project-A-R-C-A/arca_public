@@ -8,6 +8,7 @@ import {
   ContractError,
   createSupplierAccount,
   depositToTreasury,
+  findDocument,
   getChainState,
   invoke,
   isExecutor,
@@ -109,6 +110,90 @@ export async function executeExpense(_prev: ActionState, form: FormData): Promis
   } catch (err) {
     return fail(err);
   }
+}
+
+/** La institución firma el acta de recepción: el contrato libera la retención al proveedor. */
+export async function confirmDelivery(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const slug = String(form.get("executor"));
+  const id = Number(form.get("expenseId"));
+  const deliveryHash = String(form.get("deliveryHash") ?? "");
+  if (!isExecutor(slug)) return { ok: false, message: "Institución desconocida." };
+  if (!/^[0-9a-f]{64}$/.test(deliveryHash)) return { ok: false, message: "Falta la huella del acta de recepción." };
+  try {
+    const kp = signers.executor(slug);
+    const { hash } = await invoke(kp, "confirm_delivery", [
+      sv.address(kp.publicKey()),
+      sv.u64(id),
+      sv.bytes32(deliveryHash),
+    ]);
+    updateTag("chain");
+    return { ok: true, message: `Acta registrada: se liberó la retención del gasto #${id}.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** El fiscalizador no libera la retención porque la entrega falló. El motivo queda en la cadena. */
+export async function withholdRetention(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = Number(form.get("expenseId"));
+  const reason = String(form.get("reason") ?? "").trim();
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "withhold_retention", [sv.u64(id), sv.str(reason)]);
+    updateTag("chain");
+    return { ok: true, message: `La retención del gasto #${id} volvió a la partida.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export type VerifyMatch = {
+  found: true;
+  hash: string;
+  kind: "factura" | "acta";
+  expenseId: number;
+  budgetId: number;
+  budgetName: string;
+  description: string;
+  institution: string;
+  supplier: string;
+  supplierId: string;
+  amount: number;
+  status: string;
+  /** Transacción donde quedó registrada la huella, si el evento todavía es visible. */
+  txHash: string | null;
+  at: string | null;
+};
+export type VerifyResult = null | { found: false; hash: string } | VerifyMatch;
+
+/** Busca la huella de un documento en el contrato: ¿es la factura o el acta de algún gasto? */
+export async function verifyDocument(hash: string): Promise<VerifyResult> {
+  if (!/^[0-9a-f]{64}$/.test(hash)) return null;
+  const expenseId = await findDocument(hash);
+  if (expenseId === null) return { found: false, hash };
+  const s = await getChainState();
+  const e = s.expenses.find((x) => x.id === expenseId);
+  const b = e && s.budgets.find((x) => x.id === e.budgetId);
+  if (!e || !b) return { found: false, hash };
+  const kind = e.deliveryHash === hash ? "acta" : "factura";
+  const ev = s.events.find(
+    (x) => x.ref === String(e.id) && x.kind === (kind === "acta" ? "delivery_confirmed" : "expense_requested"),
+  );
+  return {
+    found: true,
+    hash,
+    kind,
+    expenseId: e.id,
+    budgetId: b.id,
+    budgetName: b.name,
+    description: e.description,
+    institution: s.actors[b.institution]?.name ?? b.institution,
+    supplier: s.actors[e.supplier]?.name ?? e.supplier,
+    supplierId: s.actors[e.supplier]?.legalId ?? "",
+    amount: e.amount,
+    status: e.status,
+    txHash: ev?.txHash ?? null,
+    at: ev?.closedAt ?? null,
+  };
 }
 
 const colonesFrom = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace(/[^\d.]/g, ""));

@@ -32,6 +32,13 @@ export function shortAddr(a: string): string {
   return a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a;
 }
 
+/** Lo que el proveedor ya recibió de un gasto: el 90 % al pagar y el 10 % con el acta. */
+export function paidAmount(e: { status: string; amount: number; retained: number }): number {
+  if (e.status === "Delivered") return e.amount;
+  if (e.status === "Executed" || e.status === "Withheld") return e.amount - e.retained;
+  return 0;
+}
+
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const txUrl = (h: string) => `${EXPLORER}/tx/${h}`;
 export const addrUrl = (a: string) =>
@@ -41,7 +48,9 @@ export const STATUS_LABEL: Record<string, string> = {
   Requested: "Pendiente",
   Approved: "Aprobado",
   Rejected: "Rechazado",
-  Executed: "Pagado",
+  Executed: "Pagado 90 %",
+  Delivered: "Entregado",
+  Withheld: "Retención denegada",
   Draft: "Borrador",
   Closed: "Cerrado",
 };
@@ -56,6 +65,8 @@ export const EVENT_LABEL: Record<string, string> = {
   expense_requested: "Solicitud de pago",
   expense_reviewed: "Revisión del fiscalizador",
   expense_executed: "Pago ejecutado",
+  delivery_confirmed: "Acta de recepción",
+  retention_withheld: "Retención denegada",
 };
 
 /** Mensajes en español para los errores del contrato (ver contracts/aerarium/src/lib.rs). */
@@ -74,10 +85,11 @@ export const CONTRACT_ERRORS: Record<number, string> = {
   12: "La partida no existe en este presupuesto.",
   13: "Partida duplicada.",
   14: "Presupuesto insuficiente en la partida.",
-  15: "Esta factura ya se usó en otra solicitud.",
+  15: "Este documento (factura o acta) ya se usó en otro gasto.",
   16: "El gasto no existe.",
   17: "El gasto no está en el estado correcto para esta acción.",
   18: "El puntaje de riesgo debe estar entre 0 y 100.",
   19: "Un gasto de riesgo alto solo se aprueba con una justificación escrita.",
   20: "La fecha de vencimiento ya pasó.",
+  21: "Para no liberar la retención hay que escribir el motivo.",
 };

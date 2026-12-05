@@ -24,7 +24,13 @@ function describe(e: ChainEvent, s: ChainState): string {
     case "expense_reviewed":
       return `#${e.ref} ${d.approved ? "aprobado" : "rechazado"} · riesgo ${d.risk_score}/100${d.note ? ` · «${d.note}»` : ""}`;
     case "expense_executed":
-      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} pagados a ${who(d.supplier ?? d.party)}`;
+      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} pagados a ${who(d.supplier ?? d.party)}${
+        Number(d.retained) > 0 ? ` · ${crcShort(Number(d.retained) / 1e7)} retenidos hasta el acta` : ""
+      }`;
+    case "delivery_confirmed":
+      return `#${e.ref} · entrega recibida · ${crcShort(Number(d.amount) / 1e7)} de retención liberados a ${who(d.party)}`;
+    case "retention_withheld":
+      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} vuelven a la partida · «${d.reason}»`;
     default:
       return "";
   }
@@ -39,7 +45,8 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
   const expenses = s.expenses.filter((e) => e.budgetId === b.id);
   const expenseIds = new Set(expenses.map((e) => String(e.id)));
   const timeline = s.events.filter((e) =>
-    e.kind.startsWith("budget_") ? e.ref === String(b.id) : e.kind.startsWith("expense_") && expenseIds.has(e.ref),
+    e.kind.startsWith("budget_") ? e.ref === String(b.id) : (e.kind.startsWith("expense_") || e.kind === "delivery_confirmed" || e.kind === "retention_withheld") &&
+          expenseIds.has(e.ref),
   );
   const spent = b.lines.reduce((a, l) => a + l.spent, 0);
   const committed = b.lines.reduce((a, l) => a + l.committed, 0);

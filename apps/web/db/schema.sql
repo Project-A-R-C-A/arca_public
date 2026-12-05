@@ -32,7 +32,7 @@ create table if not exists indexer_state (
 
 -- ───────────── Vistas para reportes y para el motor de IA ─────────────
 
--- Cada solicitud con su revisión y su pago (montos en colones).
+-- Cada solicitud con su revisión, su pago (90 %) y su acta de recepción (montos en colones).
 drop view if exists v_expenses;
 create view v_expenses as
 select
@@ -49,23 +49,29 @@ select
   (rv.data->>'risk_score')::int                   as risk_score,
   nullif(rv.data->>'note', '')                    as note,
   x.closed_at                                     as paid_at,
-  x.tx_hash                                       as payment_tx
+  x.tx_hash                                       as payment_tx,
+  round(coalesce((x.data->>'retained')::numeric, 0) / 10000000, 2) as retained_crc,
+  d.closed_at                                     as delivered_at,
+  d.data->>'delivery_hash'                        as delivery_hash,
+  w.data->>'reason'                               as withheld_reason
 from chain_events r
 left join chain_events rv on rv.contract_id = r.contract_id and rv.kind = 'expense_reviewed' and rv.ref = r.ref
 left join chain_events x  on x.contract_id  = r.contract_id and x.kind  = 'expense_executed' and x.ref  = r.ref
+left join chain_events d  on d.contract_id  = r.contract_id and d.kind  = 'delivery_confirmed' and d.ref  = r.ref
+left join chain_events w  on w.contract_id  = r.contract_id and w.kind  = 'retention_withheld' and w.ref  = r.ref
 where r.kind = 'expense_requested';
 
--- Cuánto recibió cada proveedor.
+-- Cuánto recibió cada proveedor: pagos del 90 % más retenciones liberadas por acta.
 drop view if exists v_supplier_totals;
 create view v_supplier_totals as
 select
   contract_id,
   coalesce(party, data->>'supplier')               as supplier,
-  count(*)                                         as payments,
+  count(*) filter (where kind = 'expense_executed') as payments,
   round(sum((data->>'amount')::numeric) / 10000000, 2) as total_crc,
   max(closed_at)                                   as last_payment_at
 from chain_events
-where kind = 'expense_executed'
+where kind in ('expense_executed', 'delivery_confirmed')
 group by contract_id, coalesce(party, data->>'supplier');
 
 -- Historia de cada presupuesto (creación, aprobación, modificaciones, cierre).
