@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Despliega Aerarium en Stellar Testnet y carga los datos de la demo.
+# Despliega Arca en Stellar Testnet y carga los datos de la demo.
 #
 #   ./scripts/deploy-testnet.sh
 #
 # Hace lo siguiente:
 #   1. crea y fondea con Friendbot las cuentas demo (identidades aer-* del CLI);
 #   2. emite el activo CRC (colón de prueba) y despliega su contrato SAC;
-#   3. despliega el contrato Aerarium y le transfiere la tesorería;
+#   3. despliega el contrato de Arca y le transfiere la tesorería;
 #   4. registra actores, crea dos presupuestos (municipalidad y ONG), ejecuta
 #      un historial de gastos y firma actas de recepción;
 #   5. escribe deployments/testnet.json (público) y apps/web/.env.local
@@ -74,7 +74,7 @@ for k in aer-prov-orosi aer-prov-asfaltos aer-prov-brisa aer-prov-solar; do
   stellar tx new change-trust --source "$k" --line "CRC:$ISSUER" --network "$NET" >/dev/null 2>&1 || true
 done
 
-log "Desplegando Aerarium"
+log "Desplegando el contrato de Arca"
 START_LEDGER=$(rpc_latest)
 CONTRACT=$(stellar contract deploy --wasm "$WASM" --source aer-contraloria --network "$NET" \
   --alias aerarium -- --admin "$ADMIN" --payment_token "$TOKEN")

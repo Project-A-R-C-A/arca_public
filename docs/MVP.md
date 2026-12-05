@@ -2,7 +2,7 @@
 
 **Entrega: martes 8 dic, 11:59 p. m.** Hay que presentar el producto funcionando en Stellar, el pitch con demo y el borrador del scope of work para Instawards.
 
-La demo muestra **una sola funcionalidad**: cómo la blockchain resuelve el problema principal. Hoy el dinero público o condicionado se controla **después** de gastarlo (la liquidación llega meses tarde). Con Aerarium, las reglas del fondo viven en un contrato de Stellar y el control pasa a ser **antes**: si un pago rompe una regla, la transacción no existe.
+La demo muestra **una sola funcionalidad**: cómo la blockchain resuelve el problema principal. Hoy el dinero público o condicionado se controla **después** de gastarlo (la liquidación llega meses tarde). Con Arca, las reglas del fondo viven en un contrato de Stellar y el control pasa a ser **antes**: si un pago rompe una regla, la transacción no existe.
 
 Las páginas por rol (financiador, fiscalizador, institución, proveedor), la revisión con IA, la retención por acta, los reportes y la verificación de facturas siguen en el código, pero salen del menú: son los siguientes sprints.
 
@@ -18,7 +18,7 @@ Las páginas por rol (financiador, fiscalizador, institución, proveedor), la re
    - Pago correcto → tres transacciones (validación, autorización, pago) y el dinero llega **directo al proveedor**, sin pasar por la cuenta de la institución.
 4. **La prueba es pública** (30 s): la lista de pagos con su transacción. Cualquiera la verifica sin pedirle nada a la institución. "Seguir el dinero" abre el explorador.
 
-**Contra lo que hay:** otras propuestas registran evidencia en blockchain para auditar después. Aerarium impide el pago antes y lo hace directo al proveedor, y ya funciona en Testnet.
+**Contra lo que hay:** otras propuestas registran evidencia en blockchain para auditar después. Arca impide el pago antes y lo hace directo al proveedor, y ya funciona en Testnet.
 
 ## Capas y alcance
 

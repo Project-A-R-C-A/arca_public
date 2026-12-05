@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { attemptPayment, type DemoResult, type Scenario } from "@/app/demo-actions";
 import { crcShort, txUrl } from "@/lib/format";
@@ -19,6 +19,12 @@ export function DemoPanel() {
   const [active, setActive] = useState<Scenario | null>(null);
   const [result, setResult] = useState<DemoResult>(null);
   const [pending, start] = useTransition();
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  // En el celular el resultado queda debajo de los botones: bajamos hasta él para que se vea.
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [result]);
 
   function run(id: Scenario) {
     setActive(id);
@@ -50,7 +56,7 @@ export function DemoPanel() {
         ))}
       </div>
 
-      <div aria-live="polite">
+      <div aria-live="polite" ref={resultRef} className="scroll-mb-4">
         {pending && (
           <p className="rounded-lg bg-paper px-4 py-3 text-sm text-muted">
             Enviando el intento al contrato en Stellar Testnet… {active === "valid" && "(son tres transacciones, unos 15 segundos)"}

@@ -1,4 +1,4 @@
-# Aerarium · web
+# Arca · web
 
 Next.js 16.5 + Tailwind 4 + `@stellar/stellar-sdk`. Lee el contrato en Stellar Testnet y escribe en él con server actions.
 

@@ -3,7 +3,7 @@
 ## Hackathon (hasta el 8 de diciembre)
 
 ```
- Navegador ──► Next.js (Vercel) ──► Stellar RPC (Testnet) ──► Contrato Aerarium
+ Navegador ──► Next.js (Vercel) ──► Stellar RPC (Testnet) ──► Contrato de Arca
                   │   server actions firman con           │      └─ paga con SAC (CRC de prueba)
                   │   cuentas de Testnet (.env.local)     └─ getEvents ──► indexador ──► Postgres
                   │                                                       (tablas + vistas SQL)

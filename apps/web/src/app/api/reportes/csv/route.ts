@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const q = url.searchParams.get("q") ?? undefined;
   const s = await getChainState();
   const csv = paymentsCsv(buildReport(s, selectExpenses(s, { budget, q })));
-  const name = `aerarium-pagos${budget ? `-presupuesto-${budget}` : ""}.csv`;
+  const name = `arca-pagos${budget ? `-presupuesto-${budget}` : ""}.csv`;
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",

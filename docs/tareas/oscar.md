@@ -21,7 +21,7 @@ El diseño es **provisional**: Tailwind con 6 colores en `src/app/globals.css` (
 
 ## Tareas
 
-- [ ] **Identidad:** nombre definitivo (Aerarium es provisional), logo y paleta. Cambiá los colores en `@theme` de `globals.css` y todo se actualiza.
+- [ ] **Identidad:** nombre definitivo: **Arca** ✅. Faltan logo y paleta. Cambiá los colores en `@theme` de `globals.css` y todo se actualiza.
 - [ ] **Pulir las pantallas** en este orden: `/fiscalizador` (es el centro de la demo), `/ejecutor/muni`, `/explorar/[id]` y `/`. Podés usar shadcn/ui si te sirve.
 - [ ] **Stellar Wallets Kit** (`@creit.tech/stellar-wallets-kit`) en `/fiscalizador`:
   1. botón "Conectar wallet" (Freighter, xBull, Albedo…);

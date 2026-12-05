@@ -46,7 +46,7 @@ export default function Vision() {
           El dinero entregado para un fin solo puede gastarse en ese fin.
         </h1>
         <p className="mt-4 text-lg text-muted">
-          Aerarium ata cada colón a una partida, un plazo y proveedores autorizados. El contrato bloquea lo que rompe las reglas, la IA
+          Arca ata cada colón a una partida, un plazo y proveedores autorizados. El contrato bloquea lo que rompe las reglas, la IA
           marca lo que hay que revisar y cualquier persona puede verificar el pago en la cadena.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
