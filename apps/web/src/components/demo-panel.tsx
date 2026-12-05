@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { attemptPayment, type DemoResult, type Scenario } from "@/app/demo-actions";
-import { crcShort, txUrl } from "@/lib/format";
+import { addrUrl, crcShort, txUrl } from "@/lib/format";
 
 const OPTIONS: { id: Scenario; title: string; detail: string }[] = [
   { id: "valid", title: "Pago correcto", detail: "₡2M a un proveedor autorizado, en su partida, con factura nueva" },
@@ -84,6 +84,22 @@ export function DemoPanel() {
               El dinero no pasó por la cuenta de la institución.{" "}
               {result.paid < result.amount && `El contrato retiene ${crcShort(result.amount - result.paid)} hasta que se reciba la obra.`}
             </p>
+            <div className="mt-3 grid gap-2 rounded-lg bg-white/70 p-3 text-sm ring-1 ring-emerald-200 sm:grid-cols-2">
+              <div>
+                <p className="text-xs text-emerald-800">Cuenta del proveedor en Stellar</p>
+                <p className="tabular-nums text-emerald-950">
+                  {crcShort(result.balanceBefore)} → <span className="font-semibold">{crcShort(result.balanceAfter)}</span>
+                </p>
+                <a href={addrUrl(result.supplierAddress)} target="_blank" rel="noreferrer" className="text-xs text-emerald-800 underline">
+                  Ver el saldo en el explorador de Stellar
+                </a>
+              </div>
+              <div>
+                <p className="text-xs text-emerald-800">Para qué se pagó</p>
+                <p className="text-emerald-950">Partida {result.lineCode}</p>
+                <p className="break-all font-mono text-[11px] text-emerald-800">factura {result.invoiceHash.slice(0, 16)}…</p>
+              </div>
+            </div>
             <ol className="mt-3 space-y-1 text-sm">
               {result.steps.map((st, i) => (
                 <li key={st.hash} className="flex flex-wrap justify-between gap-2">

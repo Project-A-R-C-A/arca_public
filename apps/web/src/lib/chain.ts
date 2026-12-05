@@ -277,9 +277,25 @@ function explain(err: unknown): string {
   return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }
 
-/** Firma, envía y espera la confirmación. Devuelve el hash y el valor de retorno. */
-export async function invoke(kp: Keypair, method: string, args: xdr.ScVal[], contract: Contract = aerarium) {
-  try {
+// Cada cuenta de Stellar tiene un número de secuencia: dos transacciones firmadas a la vez por la misma cuenta
+// chocan y la red rechaza una. En la demo pública varias personas pagan con la misma municipalidad, así que
+// encolamos los envíos por cuenta dentro del proceso y, si igual choca (otra instancia del servidor), reintentamos.
+const queues = new Map<string, Promise<unknown>>();
+
+function inQueue<T>(account: string, task: () => Promise<T>): Promise<T> {
+  const prev = queues.get(account) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(task);
+  queues.set(account, next);
+  void next.finally(() => {
+    if (queues.get(account) === next) queues.delete(account);
+  }).catch(() => undefined);
+  return next;
+}
+
+const RETRYABLE = new Set(["txBadSeq", "txTooLate", "txInsufficientFee"]);
+
+async function signAndSend(kp: Keypair, method: string, args: xdr.ScVal[], contract: Contract) {
+  for (let attempt = 1; ; attempt++) {
     const source = await server.getAccount(kp.publicKey());
     const built = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: dep.networkPassphrase })
       .addOperation(contract.call(method, ...args))
@@ -288,12 +304,27 @@ export async function invoke(kp: Keypair, method: string, args: xdr.ScVal[], con
     const tx = await server.prepareTransaction(built);
     tx.sign(kp);
     const sent = await server.sendTransaction(tx);
-    if (sent.status === "ERROR") throw new Error(`La red rechazó la transacción (${sent.status})`);
+    const code = sent.status === "ERROR" ? sent.errorResult?.result.type : undefined;
+    const retry = sent.status === "TRY_AGAIN_LATER" || (code !== undefined && RETRYABLE.has(code));
+    if (retry && attempt < 5) {
+      await new Promise((r) => setTimeout(r, 400 * attempt + Math.random() * 400));
+      continue;
+    }
+    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
+      throw new Error(`La red rechazó la transacción (${code ?? sent.status})`);
+    }
     const res = await server.pollTransaction(sent.hash, { attempts: 30 });
     if (res.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
       throw new Error(`La transacción terminó con estado ${res.status}`);
     }
     return { hash: sent.hash, value: res.returnValue ? scValToNative(res.returnValue) : null };
+  }
+}
+
+/** Firma, envía y espera la confirmación. Devuelve el hash y el valor de retorno. */
+export async function invoke(kp: Keypair, method: string, args: xdr.ScVal[], contract: Contract = aerarium) {
+  try {
+    return await inQueue(kp.publicKey(), () => signAndSend(kp, method, args, contract));
   } catch (err) {
     throw new ContractError(explain(err));
   }
