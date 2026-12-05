@@ -1,5 +1,7 @@
 # Reparto del trabajo (4 al 8 de diciembre)
 
+> Las tareas de cada persona, en detalle y listas para pasárselas a su IA, están en [`docs/tareas/`](tareas/).
+
 Hay dos frentes en paralelo:
 
 - **MVP**: Josué Valles, Oscar Wu y Oscar.
@@ -34,26 +36,23 @@ Es dueño de todo lo que se entrega aparte del código.
   - lectura de la factura PDF con un LLM y comparación contra la solicitud;
   - asistente en lenguaje natural para la ciudadanía ("¿cuánto se le ha pagado a X?").
 - [ ] **Datos**: conseguir el dataset abierto de SICOP o los datos abiertos de compras públicas y preparar un histórico de ejemplo para la demo.
-- [ ] **Servicio `services/risk-engine`** (contrato de API en su README): `POST /score` con reglas más Isolation Forest, y una explicación en español generada por un LLM.
-- [ ] Preparar los 3 casos de la demo: riesgo bajo (12), medio (56) y alto (94).
+- [ ] **Referencias reales** de SICOP para las reglas base que ya corren en la web (`apps/web/src/lib/risk.ts`).
+- [ ] **Servicio `services/risk-engine`** (si da tiempo; si no, va al sprint): `POST /score` según su README, con explicación generada por un LLM.
 
 ## Oscar: diseño y full stack
 
 - [ ] **Identidad**: nombre definitivo (hoy usamos Aerarium como nombre provisional), logo y paleta.
 - [ ] **Landing**: problema, solución, para quién es y enlace a la demo.
-- [ ] **Web app** `apps/web` (Next.js + Tailwind + shadcn/ui), con 4 vistas:
-  - **Contraloría**: solicitudes pendientes con su puntaje de riesgo, aprobar o rechazar con nota, alertas.
-  - **Institución**: presupuesto y partidas con saldo, nueva solicitud con la factura hasheada en el navegador, ejecutar el pago.
-  - **Proveedor** (pequeña): pagos pendientes y pagados con su enlace a la transacción.
-  - **Explorador público**: buscar por institución o proveedor y ver la línea de tiempo del presupuesto.
-- [ ] Conexión con Freighter: la integración con el contrato la hacemos en pareja con Josué Valles.
+- [x] ~~Web app con 4 vistas~~: ya funciona contra Testnet (fiscalizador, ejecutor, proveedor, explorador). Falta pulir el diseño.
+- [ ] **Pulir las pantallas** con la identidad nueva.
+- [ ] **Stellar Wallets Kit** (Freighter) en el fiscalizador, en pareja con Josué Valles.
 
 ## Calendario
 
 | Día | Hito |
 |---|---|
 | **Jue 4** | Repo listo, contrato con tests ✅, reparto de tareas, elegibilidad confirmada |
-| **Vie 5** | Contrato en Testnet, wireframes, análisis de IA, primer borrador del scope of work |
+| **Vie 5** | Contrato en Testnet ✅, web funcionando ✅, análisis de IA, primer borrador del scope of work |
 | **Sáb 6** | Web conectada al contrato, motor de riesgo respondiendo, landing |
 | **Dom 7** | Integración completa, datos de demo, pitch deck, revisión con Stellar Raven |
 | **Lun 8** | Ensayo, grabación del video de respaldo, entrega antes de las 11:59 p. m. |
