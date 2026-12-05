@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 
 import { ButtonLink, Card, Loading, Stat } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
+import { liveChainState } from "@/lib/chain";
 import { crcShort } from "@/lib/format";
 
 async function LiveStats() {
-  const s = await getChainState();
+  const s = await liveChainState();
   const total = s.budgets.reduce((a, b) => a + b.total, 0);
   const paid = s.expenses.filter((e) => e.status === "Executed").reduce((a, e) => a + e.amount, 0);
   const blocked = s.expenses.filter((e) => e.status === "Rejected").length;

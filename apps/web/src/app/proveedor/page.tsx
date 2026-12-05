@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 
 import { Card, Loading, PageHeader, StatusBadge, TxLink } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
+import { liveChainState } from "@/lib/chain";
 import { addrUrl, crcShort, fmtDate, shortAddr } from "@/lib/format";
 
 async function Suppliers() {
-  const s = await getChainState();
+  const s = await liveChainState();
   const suppliers = Object.values(s.actors).filter((a) => a.role === "Supplier");
   const paidTx = new Map(s.events.filter((e) => e.kind === "expense_executed").map((e) => [e.ref, e.txHash]));
 

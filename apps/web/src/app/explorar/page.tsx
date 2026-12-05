@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ActorName, Card, Loading, PageHeader, RiskBadge, StatusBadge } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
+import { liveChainState } from "@/lib/chain";
 import { crcShort, fmtDate, pct } from "@/lib/format";
 
 async function Explorer() {
-  const s = await getChainState();
+  const s = await liveChainState();
   const payments = [...s.expenses].sort((a, b) => b.id - a.id);
   return (
     <div className="space-y-10">

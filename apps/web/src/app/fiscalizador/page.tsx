@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ReviewForm } from "@/components/action-forms";
+import { FiscalTabs } from "@/components/fiscal-tabs";
 import { ActorName, Card, Loading, PageHeader, RiskBadge, StatusBadge } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
+import { liveChainState } from "@/lib/chain";
 import { crcShort, fmtDate } from "@/lib/format";
 import { scoreExpense } from "@/lib/risk";
 
 async function Queue() {
-  const s = await getChainState();
+  const s = await liveChainState();
   const institutionOf = (budgetId: number) => s.budgets.find((b) => b.id === budgetId)?.institution ?? "";
   const pending = s.expenses.filter((e) => e.status === "Requested");
   const scored = await Promise.all(
@@ -100,6 +101,7 @@ export default function FiscalizadorPage() {
         Cada solicitud llega con su puntaje de riesgo. La decisión la toma una persona y queda firmada en Stellar. Un riesgo alto solo
         se aprueba con justificación.
       </PageHeader>
+      <FiscalTabs active="gastos" />
       <Suspense fallback={<Loading label="Leyendo solicitudes y calculando riesgo…" />}>
         <Queue />
       </Suspense>

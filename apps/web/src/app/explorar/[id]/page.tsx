@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ActorName, Card, LineBar, Loading, RiskBadge, Stat, StatusBadge, TxLink } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
+import { liveChainState } from "@/lib/chain";
 import { EVENT_LABEL, addrUrl, crcShort, fmtDate } from "@/lib/format";
 import type { ChainEvent, ChainState } from "@/lib/types";
 
@@ -32,7 +32,7 @@ function describe(e: ChainEvent, s: ChainState): string {
 
 async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await getChainState();
+  const s = await liveChainState();
   const b = s.budgets.find((x) => x.id === Number(id));
   if (!b) notFound();
 
@@ -80,7 +80,11 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
         <Card className="lg:col-span-3">
           <h2 className="font-semibold text-ink">Línea de tiempo verificable</h2>
           {timeline.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">El RPC público guarda los eventos unos 7 días. El estado del presupuesto se sigue leyendo del contrato.</p>
+            <p className="mt-4 text-sm text-muted">
+              {s.eventSource === "db"
+                ? "Todavía no hay eventos indexados para este presupuesto."
+                : "El RPC público guarda los eventos unos 7 días y no hay base de datos configurada. El estado del presupuesto se sigue leyendo del contrato."}
+            </p>
           ) : (
             <ol className="mt-4 space-y-4 border-l border-line pl-5">
               {timeline.map((e) => (

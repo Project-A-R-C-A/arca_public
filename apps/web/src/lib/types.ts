@@ -61,6 +61,8 @@ export interface ChainState {
   budgets: Budget[];
   expenses: Expense[];
   events: ChainEvent[];
+  /** "db": historial completo desde Postgres; "rpc": solo los últimos ~7 días. */
+  eventSource: "db" | "rpc";
   treasury: number;
   balances: Record<string, number>;
 }
