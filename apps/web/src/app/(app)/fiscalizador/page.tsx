@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ReviewForm } from "@/components/action-forms";
+import { ReviewForm, WithholdForm } from "@/components/action-forms";
+import { FiscalTabs } from "@/components/fiscal-tabs";
 import { ActorName, Card, Loading, PageHeader, RiskBadge, StatusBadge } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
+import { liveChainState } from "@/lib/chain";
 import { crcShort, fmtDate } from "@/lib/format";
 import { scoreExpense } from "@/lib/risk";
 
 async function Queue() {
-  const s = await getChainState();
+  const s = await liveChainState();
   const institutionOf = (budgetId: number) => s.budgets.find((b) => b.id === budgetId)?.institution ?? "";
   const pending = s.expenses.filter((e) => e.status === "Requested");
   const scored = await Promise.all(
@@ -22,6 +23,7 @@ async function Queue() {
     })),
   );
   scored.sort((a, b) => b.risk.score - a.risk.score);
+  const retained = s.expenses.filter((e) => e.status === "Executed").sort((a, b) => a.updatedAt - b.updatedAt);
   const reviewed = s.expenses.filter((e) => e.status !== "Requested").sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
@@ -66,6 +68,27 @@ async function Queue() {
       </section>
 
       <section>
+        <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink">Retenciones <span className="rounded-full bg-mist px-2 py-0.5 text-xs">{retained.length}</span></h2>
+        {retained.length === 0 && <p className="mt-2 text-muted">Nada retenido.</p>}
+        <div className="mt-3 space-y-3">
+          {retained.map((e) => (
+            <Card key={e.id}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-ink">{e.description}</p>
+                  <p className="text-xs text-muted">
+                    {s.actors[institutionOf(e.budgetId)]?.name} → {s.actors[e.supplier]?.name} · {fmtDate(e.updatedAt)}
+                  </p>
+                </div>
+                <p className="text-sm font-bold tabular-nums text-ink">{crcShort(e.retained)} / {crcShort(e.amount)}</p>
+              </div>
+              <WithholdForm expenseId={e.id} />
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section>
         <h2 className="text-[15px] font-bold text-ink">Decisiones</h2>
         <Card className="mt-3">
           <ul className="divide-y divide-line">
@@ -92,6 +115,7 @@ export default function FiscalizadorPage() {
   return (
     <>
       <PageHeader eyebrow="Fiscalizador" title="Revisar pagos" />
+      <FiscalTabs active="gastos" />
       <Suspense fallback={<Loading cards={1} rows={4} />}>
         <Queue />
       </Suspense>

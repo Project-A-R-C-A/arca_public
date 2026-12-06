@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActorName, Card, Loading, PageHeader, RiskBadge, StatusBadge } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
-import { crcShort, fmtDate, pct } from "@/lib/format";
+import { ActorName, Card, Loading, PageHeader, StatusBadge } from "@/components/ui";
+import { liveChainState } from "@/lib/chain";
+import { crcShort, fmtDate, pct, publicStatus, txUrl } from "@/lib/format";
 
 async function Explorer() {
-  const s = await getChainState();
+  const s = await liveChainState();
   const payments = [...s.expenses].sort((a, b) => b.id - a.id);
+  const paidTx = new Map(s.events.filter((e) => e.kind === "expense_executed").map((e) => [e.ref, e.txHash]));
   return (
     <div className="entra flex flex-col gap-6">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -43,11 +44,11 @@ async function Explorer() {
             <thead>
               <tr>
                 <th>Fecha</th>
+                <th>Partida</th>
                 <th>Objeto</th>
                 <th>Institución</th>
                 <th>Proveedor</th>
                 <th className="num">Monto</th>
-                <th>Riesgo</th>
                 <th>Estado</th>
               </tr>
             </thead>
@@ -57,12 +58,18 @@ async function Explorer() {
                 return (
                   <tr key={e.id}>
                     <td>{fmtDate(e.requestedAt)}</td>
+                    <td>{e.lineCode}</td>
                     <td className="ancha"><b>{e.description}</b></td>
                     <td>{s.actors[inst]?.name}</td>
                     <td><ActorName actor={s.actors[e.supplier]} address={e.supplier} /></td>
-                    <td className="num"><b>{crcShort(e.amount)}</b></td>
-                    <td>{e.status === "Requested" ? <span className="text-muted">—</span> : <RiskBadge score={e.riskScore} />}</td>
-                    <td><StatusBadge status={e.status} /></td>
+                    <td className="num">
+                      {paidTx.get(String(e.id)) ? (
+                        <a className="font-bold text-ink hover:text-accent" href={txUrl(paidTx.get(String(e.id))!)} target="_blank" rel="noreferrer">{crcShort(e.amount)} ↗</a>
+                      ) : (
+                        <b>{crcShort(e.amount)}</b>
+                      )}
+                    </td>
+                    <td><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${publicStatus(e.status).className}`}>{publicStatus(e.status).label}</span></td>
                   </tr>
                 );
               })}

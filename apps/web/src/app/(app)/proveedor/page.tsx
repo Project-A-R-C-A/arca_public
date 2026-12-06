@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 
 import { Card, Loading, PageHeader, StatusBadge, TxLink } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
-import { addrUrl, crcShort, fmtDate, shortAddr } from "@/lib/format";
+import { liveChainState } from "@/lib/chain";
+import { addrUrl, crcShort, fmtDate, paidAmount, shortAddr } from "@/lib/format";
 
 async function Suppliers() {
-  const s = await getChainState();
+  const s = await liveChainState();
   const suppliers = Object.values(s.actors).filter((a) => a.role === "Supplier");
   const paidTx = new Map(s.events.filter((e) => e.kind === "expense_executed").map((e) => [e.ref, e.txHash]));
 
@@ -36,10 +36,13 @@ async function Suppliers() {
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 text-sm">
                   <div className="min-w-0">
                     <p className="truncate text-ink">{e.description}</p>
-                    <p className="text-xs text-muted">{fmtDate(e.updatedAt)}</p>
+                    <p className="text-xs text-muted">
+                      {fmtDate(e.updatedAt)}
+                      {e.status === "Executed" && ` · ${crcShort(e.retained)} retenidos`}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums">{crcShort(e.amount)}</span>
+                    <span className="tabular-nums" title={`Solicitado ${crcShort(e.amount)}`}>{crcShort(paidAmount(e) || e.amount)}</span>
                     <StatusBadge status={e.status} />
                     {paidTx.get(String(e.id)) && <TxLink hash={paidTx.get(String(e.id))} label="tx" />}
                   </div>

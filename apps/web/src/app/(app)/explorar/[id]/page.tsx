@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ActorName, Card, LineBar, Loading, RiskBadge, Stat, StatusBadge, TxLink } from "@/components/ui";
-import { getChainState } from "@/lib/chain";
-import { EVENT_LABEL, addrUrl, crcShort, fmtDate } from "@/lib/format";
+import { ActorName, Card, LineBar, Loading, Stat, StatusBadge, TxLink } from "@/components/ui";
+import { liveChainState } from "@/lib/chain";
+import { EVENT_LABEL, addrUrl, crcShort, fmtDate, publicStatus } from "@/lib/format";
 import type { ChainEvent, ChainState } from "@/lib/types";
 
 function describe(e: ChainEvent, s: ChainState): string {
@@ -22,9 +22,15 @@ function describe(e: ChainEvent, s: ChainState): string {
     case "expense_requested":
       return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} a ${who(d.supplier)} · ${d.line_code}`;
     case "expense_reviewed":
-      return `#${e.ref} ${d.approved ? "aprobado" : "rechazado"} · riesgo ${d.risk_score}/100${d.note ? ` · «${d.note}»` : ""}`;
+      return `#${e.ref} ${d.approved ? "autorizado" : "rechazado"}`;
     case "expense_executed":
-      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} pagados a ${who(d.supplier ?? d.party)}`;
+      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} pagados a ${who(d.supplier ?? d.party)}${
+        Number(d.retained) > 0 ? ` · ${crcShort(Number(d.retained) / 1e7)} retenidos` : ""
+      }`;
+    case "delivery_confirmed":
+      return `#${e.ref} · entrega recibida · ${crcShort(Number(d.amount) / 1e7)} liberados a ${who(d.party)}`;
+    case "retention_withheld":
+      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} vuelven a la partida · «${d.reason}»`;
     default:
       return "";
   }
@@ -32,14 +38,16 @@ function describe(e: ChainEvent, s: ChainState): string {
 
 async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await getChainState();
+  const s = await liveChainState();
   const b = s.budgets.find((x) => x.id === Number(id));
   if (!b) notFound();
 
   const expenses = s.expenses.filter((e) => e.budgetId === b.id);
   const expenseIds = new Set(expenses.map((e) => String(e.id)));
   const timeline = s.events.filter((e) =>
-    e.kind.startsWith("budget_") ? e.ref === String(b.id) : e.kind.startsWith("expense_") && expenseIds.has(e.ref),
+    e.kind.startsWith("budget_")
+      ? e.ref === String(b.id)
+      : (e.kind.startsWith("expense_") || e.kind === "delivery_confirmed" || e.kind === "retention_withheld") && expenseIds.has(e.ref),
   );
   const spent = b.lines.reduce((a, l) => a + l.spent, 0);
   const committed = b.lines.reduce((a, l) => a + l.committed, 0);
@@ -78,7 +86,7 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
         <Card className="lg:col-span-3">
           <h2 className="text-[15px] font-bold text-ink">Historial</h2>
           {timeline.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">Sin eventos recientes.</p>
+            <p className="mt-4 text-sm text-muted">{s.eventSource === "db" ? "Sin eventos indexados." : "Sin eventos recientes."}</p>
           ) : (
             <ol className="mt-4 space-y-4 border-l border-line pl-5">
               {timeline.map((e) => (
@@ -107,12 +115,12 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
                 <p className="text-xs text-muted">
                   {s.actors[e.supplier]?.name} · {e.lineCode}
                 </p>
-                {e.note && <p className="mt-1 text-xs text-muted">«{e.note}»</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold tabular-nums">{crcShort(e.amount)}</span>
-                {e.status !== "Requested" && <RiskBadge score={e.riskScore} />}
-                <StatusBadge status={e.status} />
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${publicStatus(e.status).className}`}>
+                  {publicStatus(e.status).label}
+                </span>
               </div>
             </li>
           ))}

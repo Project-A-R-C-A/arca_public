@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ExecuteForm, RequestForm } from "@/components/action-forms";
+import { DeliveryForm, ExecuteForm, RequestForm } from "@/components/action-forms";
 import { Card, LineBar, Loading, RiskBadge, StatusBadge } from "@/components/ui";
-import { EXECUTORS, getChainState, isExecutor } from "@/lib/chain";
+import { EXECUTORS, isExecutor, liveChainState } from "@/lib/chain";
 import { crcShort, fmtDate } from "@/lib/format";
 
 export function generateStaticParams() {
@@ -13,13 +13,14 @@ export function generateStaticParams() {
 async function Executor({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!isExecutor(slug)) notFound();
-  const s = await getChainState();
+  const s = await liveChainState();
   const me = EXECUTORS[slug].address;
   const actor = s.actors[me];
   const budgets = s.budgets.filter((b) => b.institution === me);
   const mine = s.expenses.filter((e) => budgets.some((b) => b.id === e.budgetId)).sort((a, b) => b.id - a.id);
+  const executable = budgets.filter((b) => b.status === "Approved");
   const suppliers = Object.values(s.actors)
-    .filter((a) => a.role === "Supplier")
+    .filter((a) => a.role === "Supplier" && a.active)
     .map((a) => ({ address: a.address, name: a.name }));
 
   return (
@@ -49,16 +50,21 @@ async function Executor({ params }: { params: Promise<{ slug: string }> }) {
 
         <Card className="lg:col-span-3">
           <h2 className="mb-4 text-[15px] font-bold text-ink">Pedir un pago</h2>
-          <RequestForm
-            executor={slug}
-            budgets={budgets.map((b) => ({ id: b.id, name: b.name, lines: b.lines.map((l) => ({ code: l.code, available: l.available })) }))}
-            suppliers={suppliers}
-          />
+          {executable.length === 0 ? (
+            <p className="text-sm text-muted">Sin presupuestos aprobados.</p>
+          ) : (
+            <RequestForm
+              executor={slug}
+              budgets={executable.map((b) => ({ id: b.id, name: b.name, lines: b.lines.map((l) => ({ code: l.code, available: l.available })) }))}
+              suppliers={suppliers}
+            />
+          )}
         </Card>
       </div>
 
       <Card>
         <h2 className="text-[15px] font-bold text-ink">Mis solicitudes</h2>
+        <p className="text-sm text-muted">Se paga el 90 %; el 10 % se libera con el acta de recepción.</p>
         <ul className="mt-3 divide-y divide-line">
           {mine.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -73,6 +79,7 @@ async function Executor({ params }: { params: Promise<{ slug: string }> }) {
                 <StatusBadge status={e.status} />
                 {e.status === "Approved" && <ExecuteForm executor={slug} expenseId={e.id} />}
               </div>
+              {e.status === "Executed" && <DeliveryForm executor={slug} expenseId={e.id} retained={e.retained} />}
             </li>
           ))}
         </ul>

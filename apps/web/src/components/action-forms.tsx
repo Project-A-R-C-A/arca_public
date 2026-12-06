@@ -2,12 +2,19 @@
 
 import { useActionState, useMemo, useState } from "react";
 
-import { executeExpense, requestExpense, reviewExpense, type ActionState } from "@/app/actions";
+import {
+  confirmDelivery,
+  executeExpense,
+  requestExpense,
+  reviewExpense,
+  withholdRetention,
+  type ActionState,
+} from "@/app/actions";
 import { crcShort } from "@/lib/format";
 
 import { Selector } from "./selector";
 
-function Result({ state }: { state: ActionState }) {
+export function Result({ state }: { state: ActionState }) {
   if (!state) return null;
   return (
     <div
@@ -30,14 +37,14 @@ function Result({ state }: { state: ActionState }) {
   );
 }
 
-async function sha256Hex(data: ArrayBuffer | string): Promise<string> {
+export async function sha256Hex(data: ArrayBuffer | string): Promise<string> {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const input = "campo";
-const label = "lab";
+export const input = "campo";
+export const label = "lab";
 const Gira = () => <span className="gira" aria-hidden />;
 
 export interface BudgetOption {
@@ -154,6 +161,65 @@ export function ExecuteForm({ executor, expenseId }: { executor: string; expense
         {pending ? <><Gira /> Pagando…</> : "Pagar"}
       </button>
       <Result state={state} />
+    </form>
+  );
+}
+
+/** La institución sube el acta de recepción (solo su huella) para liberar la retención. */
+export function DeliveryForm({ executor, expenseId, retained }: { executor: string; expenseId: number; retained: number }) {
+  const [state, action, pending] = useActionState(confirmDelivery, null);
+  const [hash, setHash] = useState("");
+  const [source, setSource] = useState("");
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setHash(await sha256Hex(await file.arrayBuffer()));
+    setSource(file.name);
+  }
+  async function sample() {
+    setHash(await sha256Hex(`acta|${expenseId}|${Date.now()}`));
+    setSource("acta de ejemplo");
+  }
+
+  return (
+    <form action={action} className="mt-3 w-full rounded-2xl border-[1.5px] border-dashed border-edge bg-mist/60 p-3.5">
+      <input type="hidden" name="executor" value={executor} />
+      <input type="hidden" name="expenseId" value={expenseId} />
+      <input type="hidden" name="deliveryHash" value={hash} />
+      <p className="lab !mb-2" title="Solo se registra la huella del documento.">Acta de recepción · libera {crcShort(retained)}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="btn btn-sec btn-sm cursor-pointer">
+          Subir acta
+          <input type="file" accept=".pdf,image/*" onChange={(e) => onFile(e.target.files?.[0])} className="sr-only" />
+        </label>
+        <button type="button" onClick={sample} className="btn btn-sec btn-sm">Usar ejemplo</button>
+        <button disabled={pending || !hash} className="btn btn-sm">
+          {pending ? <><span className="gira" aria-hidden /> Firmando…</> : "Firmar acta"}
+        </button>
+      </div>
+      {hash && <p className="mt-2 break-all font-mono text-xs text-muted">{hash} <span className="font-sans">· {source}</span></p>}
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** El fiscalizador deja la retención en la partida cuando la entrega falló. */
+export function WithholdForm({ expenseId }: { expenseId: number }) {
+  const [state, action, pending] = useActionState(withholdRetention, null);
+  return (
+    <form
+      action={action}
+      className="mt-2 flex flex-wrap items-start gap-2"
+      onSubmit={(e) => {
+        if (!window.confirm(`¿No liberar la retención del gasto #${expenseId}? Vuelve a la partida y no se puede deshacer.`)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="expenseId" value={expenseId} />
+      <input name="reason" placeholder="Motivo: obra incompleta, no se entregó…" className={`${input} max-w-sm flex-1`} />
+      <button disabled={pending} className="btn btn-rojo">
+        {pending ? "Enviando…" : "No liberar retención"}
+      </button>
+      <div className="w-full"><Result state={state} /></div>
     </form>
   );
 }

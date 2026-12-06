@@ -1,10 +1,12 @@
-# Aerarium
+# Arca
+
+> El código todavía usa el nombre anterior, `aerarium` (crate del contrato, wasm y variables).
 
 **Presupuestos programables sobre Stellar.** El dinero de un fondo público o de cooperación solo puede pagarse a proveedores autorizados, contra la partida correcta y dentro del plazo. Una IA marca lo que hay que revisar y cualquier persona puede verificar cada pago en la cadena.
 
 Proyecto para la **Pura Vida Hackathon 2026** (Oppia Labs × Stellar × BAF).
 
-- **Contrato en Testnet:** [`CDENXPP5…TC254`](https://stellar.expert/explorer/testnet/contract/CDENXPP5WGQUJ5FMIVQG5DBMFIXLFSKF2QYNAWEBY2B7TZM5BRETC254)
+- **Contrato en Testnet:** [`CB432CI5…D66U`](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR)
 - [La idea, el problema y los clientes](docs/IDEA.md)
 - [MVP de la hackathon](docs/MVP.md)
 - [Reparto del equipo](docs/EQUIPO.md) y [tareas por persona](docs/tareas/)
@@ -28,7 +30,7 @@ docs/                    Idea, MVP, equipo, tareas, infraestructura y scope of w
 Necesitás Rust, el target `wasm32v1-none` y el [Stellar CLI](https://developers.stellar.org/docs/tools/cli).
 
 ```bash
-cargo test                # 15 tests: ciclo completo y cada validación
+cargo test                # 19 tests: ciclo completo y cada validación
 stellar contract build    # genera target/wasm32v1-none/release/aerarium.wasm
 ```
 
