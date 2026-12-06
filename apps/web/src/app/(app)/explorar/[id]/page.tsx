@@ -45,42 +45,40 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
   const committed = b.lines.reduce((a, l) => a + l.committed, 0);
 
   return (
-    <div className="space-y-8">
+    <div className="entra flex flex-col gap-5">
       <div>
         <Link href="/explorar" className="text-sm text-muted hover:text-brand">← Explorador</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">{b.name}</h1>
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[28px]">{b.name}</h1>
           <StatusBadge status={b.status} />
         </div>
-        <p className="mt-1 text-muted">
-          Presupuesto #{b.id} · Ejecuta <ActorName actor={s.actors[b.institution]} address={b.institution} /> · Asignado por{" "}
-          {s.actors[b.createdBy]?.name} · Vence {fmtDate(b.expiresAt)}
+        <p className="mt-1 text-sm text-muted">
+          <ActorName actor={s.actors[b.institution]} address={b.institution} /> · Vence {fmtDate(b.expiresAt)}
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Total" value={crcShort(b.total)} />
         <Stat label="Pagado" value={crcShort(spent)} />
-        <Stat label="Reservado" value={crcShort(committed)} hint="solicitudes pendientes o aprobadas" />
+        <Stat label="Reservado" value={crcShort(committed)} />
         <Stat label="Disponible" value={crcShort(b.total - spent - committed)} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-2">
-          <h2 className="font-semibold text-ink">Partidas</h2>
+          <h2 className="text-[15px] font-bold text-ink">Partidas</h2>
           <div className="mt-4 space-y-5">
             {b.lines.map((l) => <LineBar key={l.code} line={l} />)}
           </div>
           <p className="mt-6 text-xs text-muted">
-            Mover saldo entre partidas requiere una modificación firmada por el fiscalizador.{" "}
             <a className="text-brand hover:underline" href={addrUrl(s.contractId)} target="_blank" rel="noreferrer">Ver el contrato ↗</a>
           </p>
         </Card>
 
         <Card className="lg:col-span-3">
-          <h2 className="font-semibold text-ink">Línea de tiempo verificable</h2>
+          <h2 className="text-[15px] font-bold text-ink">Historial</h2>
           {timeline.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">El RPC público guarda los eventos unos 7 días. El estado del presupuesto se sigue leyendo del contrato.</p>
+            <p className="mt-4 text-sm text-muted">Sin eventos recientes.</p>
           ) : (
             <ol className="mt-4 space-y-4 border-l border-line pl-5">
               {timeline.map((e) => (
@@ -89,7 +87,7 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
                   <p className="text-sm font-medium text-ink">{EVENT_LABEL[e.kind] ?? e.kind}</p>
                   <p className="text-sm text-muted">{describe(e, s)}</p>
                   <p className="mt-0.5 flex gap-3 text-xs text-muted">
-                    <span>{fmtDate(e.closedAt)} · ledger {e.ledger}</span>
+                    <span>{fmtDate(e.closedAt)}</span>
                     <TxLink hash={e.txHash} label="tx" />
                   </p>
                 </li>
@@ -100,19 +98,19 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       <Card>
-        <h2 className="font-semibold text-ink">Gastos de este presupuesto</h2>
+        <h2 className="text-[15px] font-bold text-ink">Gastos</h2>
         <ul className="mt-3 divide-y divide-line">
           {expenses.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
-                <p className="text-sm text-ink">#{e.id} · {e.description}</p>
+                <p className="text-sm font-semibold text-ink">{e.description}</p>
                 <p className="text-xs text-muted">
-                  {s.actors[e.supplier]?.name} · {e.lineCode} · factura {e.invoiceHash.slice(0, 12)}…
+                  {s.actors[e.supplier]?.name} · {e.lineCode}
                 </p>
-                {e.note && <p className="mt-1 text-xs text-muted">Nota del fiscalizador: «{e.note}»</p>}
+                {e.note && <p className="mt-1 text-xs text-muted">«{e.note}»</p>}
               </div>
-              <div className="flex items-center gap-3">
-                <span className="tabular-nums text-sm">{crcShort(e.amount)}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold tabular-nums">{crcShort(e.amount)}</span>
                 {e.status !== "Requested" && <RiskBadge score={e.riskScore} />}
                 <StatusBadge status={e.status} />
               </div>
@@ -126,7 +124,7 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
 
 export default function BudgetPage(props: PageProps<"/explorar/[id]">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<Loading cards={4} rows={5} />}>
       <BudgetDetail params={props.params} />
     </Suspense>
   );

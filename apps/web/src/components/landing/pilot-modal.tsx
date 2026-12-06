@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { CONTACT_EMAIL } from "@/lib/contact";
 
+import { Letters } from "../letters";
 import { Arch } from "./shapes";
 
 const TYPES = ["Cooperación internacional", "ONG o fundación", "Gobierno local", "Ente que transfiere fondos", "Otro"];
@@ -16,6 +17,7 @@ const STEPS = 3;
  */
 export function PilotModal() {
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [step, setStep] = useState(0);
   const [f, setF] = useState({ name: "", role: "", org: "", type: "", contact: "", note: "" });
   const first = useRef<HTMLInputElement>(null);
@@ -33,7 +35,7 @@ export function PilotModal() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     const t = window.setTimeout(() => first.current?.focus(), 50);
@@ -43,6 +45,12 @@ export function PilotModal() {
       window.clearTimeout(t);
     };
   }, [open, step]);
+
+  function close() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setOpen(false);
+    setClosing(true);
+    window.setTimeout(() => { setOpen(false); setClosing(false); }, 160);
+  }
 
   if (!open) return null;
 
@@ -64,13 +72,13 @@ export function PilotModal() {
     setStep(STEPS);
   }
 
-  const input = "mt-2 w-full c-card-sm border border-edge bg-mist px-5 py-4 text-base outline-none transition focus:border-accent focus:bg-white";
+  const input = "campo mt-2";
 
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-navy/60 p-3 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div role="dialog" aria-modal="true" aria-labelledby="pilot-title" className="relative w-full max-w-xl overflow-hidden c-card bg-white p-7 shadow-[0_40px_90px_-30px_rgba(43,11,23,0.8)] sm:p-10">
+    <div className={`modal-fondo ${closing ? "sale" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="pilot-title" className="modal overflow-hidden sm:p-9">
         <Arch className="absolute -bottom-12 -right-12 size-44 rotate-[270deg] text-accent/[0.06]" />
-        <button type="button" aria-label="Cerrar" onClick={() => setOpen(false)} className="c-tick absolute right-5 top-5 grid size-10 place-items-center text-xl text-slate-blue hover:bg-mist">
+        <button type="button" aria-label="Cerrar" onClick={close} className="absolute right-5 top-5 grid size-10 place-items-center rounded-[13px] bg-mist text-lg text-slate-blue transition hover:text-accent">
           ✕
         </button>
 
@@ -78,35 +86,33 @@ export function PilotModal() {
           <Image src="/img/logo-negro.png" alt="Arca" width={791} height={215} className="h-7 w-auto" />
           {step < STEPS ? (
             <>
-              <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-slate-blue">Paso {step + 1} de {STEPS}</p>
-              <div className="mt-2 flex gap-1.5" aria-hidden>
+              <div className="mt-6 flex gap-1.5" aria-label={`Paso ${step + 1} de ${STEPS}`}>
                 {Array.from({ length: STEPS }).map((_, n) => (
-                  <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-accent" : "bg-edge"}`} />
+                  <span key={n} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${n <= step ? "bg-accent" : "bg-edge"}`} />
                 ))}
               </div>
             </>
           ) : null}
 
           {step === 0 && (
-            <div>
-              <h2 id="pilot-title" className="mt-5 text-3xl font-extrabold tracking-tight">¿Con quién hablamos?</h2>
-              <p className="mt-2 text-slate-blue">Te escribimos para coordinar una conversación de 20 minutos.</p>
-              <label className="mt-6 block font-semibold">Tu nombre
+            <div className="paso">
+              <Letters key="¿Con quién hablamos?" id="pilot-title" className="mt-5 text-2xl font-extrabold tracking-tight sm:text-3xl" text="¿Con quién hablamos?" />
+                            <label className="lab mt-6">Tu nombre
                 <input ref={first} className={input} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="María Rodríguez" />
               </label>
-              <label className="mt-4 block font-semibold">Tu puesto <span className="font-normal text-slate-blue">(opcional)</span>
+              <label className="lab mt-4">Tu puesto <span className="font-normal text-slate-blue">(opcional)</span>
                 <input className={input} value={f.role} onChange={(e) => set("role", e.target.value)} placeholder="Directora de programas" />
               </label>
             </div>
           )}
 
           {step === 1 && (
-            <div>
-              <h2 id="pilot-title" className="mt-5 text-3xl font-extrabold tracking-tight">¿Qué fondo querés cuidar?</h2>
-              <label className="mt-6 block font-semibold">Organización
+            <div className="paso">
+              <Letters key="¿Qué fondo querés cuidar?" id="pilot-title" className="mt-5 text-2xl font-extrabold tracking-tight sm:text-3xl" text="¿Qué fondo querés cuidar?" />
+              <label className="lab mt-6">Organización
                 <input ref={first} className={input} value={f.org} onChange={(e) => set("org", e.target.value)} placeholder="Fundación Raíces" />
               </label>
-              <p className="mt-5 font-semibold">¿Qué tipo de organización es?</p>
+              <p className="lab mt-5">Tipo</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {TYPES.map((t) => (
                   <button
@@ -114,7 +120,7 @@ export function PilotModal() {
                     type="button"
                     onClick={() => set("type", t)}
                     aria-pressed={f.type === t}
-                    className={`c-tick border px-4 py-2.5 text-sm font-semibold transition ${f.type === t ? "border-accent bg-accent text-white" : "border-edge bg-white hover:border-accent"}`}
+                    className={`rounded-xl border-[1.5px] px-3.5 py-2.5 text-sm font-semibold transition ${f.type === t ? "border-accent bg-accent text-white" : "border-edge bg-white hover:border-accent"}`}
                   >
                     {t}
                   </button>
@@ -124,36 +130,36 @@ export function PilotModal() {
           )}
 
           {step === 2 && (
-            <div>
-              <h2 id="pilot-title" className="mt-5 text-3xl font-extrabold tracking-tight">¿Cómo te contactamos?</h2>
-              <label className="mt-6 block font-semibold">Correo o WhatsApp
+            <div className="paso">
+              <Letters key="¿Cómo te contactamos?" id="pilot-title" className="mt-5 text-2xl font-extrabold tracking-tight sm:text-3xl" text="¿Cómo te contactamos?" />
+              <label className="lab mt-6">Correo o WhatsApp
                 <input ref={first} className={input} value={f.contact} onChange={(e) => set("contact", e.target.value)} placeholder="correo@organizacion.org" />
               </label>
-              <label className="mt-4 block font-semibold">¿Algo que debamos saber? <span className="font-normal text-slate-blue">(opcional)</span>
-                <textarea className={`${input} min-h-24 resize-none`} value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="Por ejemplo, el monto o el programa que querés supervisar." />
+              <label className="lab mt-4">Nota <span className="font-normal">(opcional)</span>
+                <textarea className={`${input} min-h-24 resize-none`} value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="Monto o programa" />
               </label>
             </div>
           )}
 
           {step === STEPS && (
-            <div className="pb-4 text-center">
+            <div className="paso pb-4 text-center">
               <span className="c-tick mx-auto mt-6 grid size-14 place-items-center bg-accent text-2xl text-white">✓</span>
-              <h2 id="pilot-title" className="mt-5 text-3xl font-extrabold tracking-tight">Casi listo</h2>
-              <p className="mx-auto mt-3 max-w-sm text-slate-blue">Se abrió tu programa de correo con el mensaje listo. Solo falta enviarlo. Si no se abrió, escribinos a <b className="text-ink">{CONTACT_EMAIL}</b>.</p>
-              <button type="button" onClick={() => { setOpen(false); setStep(0); }} className="c-btn btn-premium mt-7 px-6 py-3.5 font-semibold text-white">Cerrar</button>
+              <Letters key="Casi listo" id="pilot-title" className="mt-5 text-2xl font-extrabold tracking-tight sm:text-3xl" text="Casi listo" />
+              <p className="mx-auto mt-3 max-w-sm text-slate-blue">Solo falta enviar el correo. Si no se abrió:  <b className="text-ink">{CONTACT_EMAIL}</b>.</p>
+              <button type="button" onClick={() => { close(); setStep(0); }} className="btn mt-7">Cerrar</button>
             </div>
           )}
 
           {step < STEPS && (
             <div className="mt-8 flex items-center justify-between gap-3">
               {step > 0 ? (
-                <button type="button" onClick={() => setStep(step - 1)} className="c-btn px-4 py-3 font-semibold text-slate-blue hover:bg-mist">Atrás</button>
+                <button type="button" onClick={() => setStep(step - 1)} className="btn btn-sec">Atrás</button>
               ) : <span />}
               <button
                 type="button"
                 disabled={!valid}
                 onClick={() => (step === STEPS - 1 ? send() : setStep(step + 1))}
-                className="c-btn btn-premium px-7 py-3.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="btn px-6"
               >
                 {step === STEPS - 1 ? "Enviar" : "Siguiente →"}
               </button>

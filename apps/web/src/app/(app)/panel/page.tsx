@@ -2,6 +2,8 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import Loading from "./loading";
+
 import { getChainState } from "@/lib/chain";
 import { STATUS_LABEL, crcShort, pct } from "@/lib/format";
 import { HIGH, scoreExpense } from "@/lib/risk";
@@ -136,14 +138,14 @@ async function Panel() {
   const card = "rounded-2xl border border-edge bg-white";
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4">
+    <div className="entra mx-auto flex max-w-6xl flex-col gap-4">
       {/* Saludo: en texto, sin bloque de color */}
       <header>
         <p className="text-xs font-extrabold uppercase tracking-[0.06em] text-slate-blue">{fecha}</p>
         <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-[-0.02em]">{saludo(now)}</h2>
         <p className="mt-1 text-[14.5px] text-slate-blue">
-          Quedan <b className="text-ink-blue">{crcShort(libre)}</b> libres en {live.length} presupuestos.{" "}
-          {frenados.length > 0 && <span className="font-bold text-emerald-700">Arca frenó {crcShort(sum(frenados))} que no cumplían.</span>}
+          <b className="text-ink-blue">{crcShort(libre)}</b> libres.{" "}
+          {frenados.length > 0 && <span className="font-bold text-emerald-700">Frenamos {crcShort(sum(frenados))}.</span>}
         </p>
       </header>
 
@@ -163,7 +165,7 @@ async function Panel() {
       {atencion.length > 0 ? (
         <div role="status" className={`flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-xl border px-3.5 py-2.5 text-[13.5px] ${grave ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"}`}>
           <span className={`grid size-[22px] place-items-center rounded-full text-[13px] font-black text-white ${grave ? "bg-red-600" : "bg-amber-600"}`}>!</span>
-          <b className={grave ? "text-red-900" : "text-amber-900"}>{atencion.length === 1 ? "1 cosa pide tu atención" : `${atencion.length} cosas piden tu atención`}</b>
+          <b className={grave ? "text-red-900" : "text-amber-900"}>Pendiente</b>
           <div className="flex flex-wrap gap-1.5 sm:ml-auto">
             {atencion.map((a) => (
               <Link key={a.text} href={a.href} className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-white px-2.5 py-1 text-[12.5px] hover:border-steel">
@@ -176,17 +178,17 @@ async function Panel() {
       ) : (
         <div role="status" className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13.5px]">
           <span className="grid size-[22px] place-items-center rounded-full bg-emerald-600 text-[13px] font-black text-white">✓</span>
-          <b className="text-emerald-900">Todo en orden: no hay nada pendiente.</b>
+          <b className="text-emerald-900">Todo en orden.</b>
         </div>
       )}
 
       {/* Pieza principal, oscura: lo pagado y la gráfica de la semana */}
       <section className="hero-dark grid gap-6 rounded-[20px] p-5 text-white shadow-[0_20px_40px_-28px_rgba(43,11,23,0.8)] sm:px-7 sm:py-6 lg:grid-cols-[minmax(260px,0.9fr)_minmax(0,1.6fr)]">
         <div className="flex flex-col gap-2.5">
-          <span className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-white/60">Pagado a proveedores</span>
+          <span className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-white/60">Pagado</span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <b className="text-[40px] font-extrabold leading-none tracking-[-0.02em] tabular-nums sm:text-[46px]">{crcShort(pagado)}</b>
-            <em className="rounded-full bg-white/10 px-2.5 py-1 text-[12.5px] font-extrabold not-italic text-rose">{pct(pagado, total)} % del total</em>
+            <em className="rounded-full bg-white/10 px-2.5 py-1 text-[12.5px] font-extrabold not-italic text-rose">{pct(pagado, total)} %</em>
           </div>
           <div className="mt-auto grid grid-cols-3 gap-4 border-t border-white/10 pt-3.5">
             <div>
@@ -212,10 +214,9 @@ async function Panel() {
       {/* Tres cifras simples */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <div className={`${card} grid content-start gap-1 px-3 py-3 sm:px-5 sm:py-4`}>
-          <small className="text-[10.5px] font-extrabold uppercase leading-tight tracking-[0.05em] text-slate-blue sm:text-xs">Presupuesto aprobado</small>
+          <small className="text-[10.5px] font-extrabold uppercase leading-tight tracking-[0.05em] text-slate-blue sm:text-xs">Aprobado</small>
           <b className="text-lg font-extrabold tracking-[-0.02em] tabular-nums sm:text-[26px]">{crcShort(total)}</b>
-          <span className="hidden text-[13px] font-semibold text-slate-blue sm:block">En {live.length} presupuestos</span>
-        </div>
+                  </div>
         <Link href="/explorar" className={`${card} grid content-start gap-1 px-3 py-3 sm:px-5 sm:py-4 transition-colors hover:border-steel`}>
           <small className="text-[10.5px] font-extrabold uppercase leading-tight tracking-[0.05em] text-slate-blue sm:text-xs">Libre para usar</small>
           <b className="text-lg font-extrabold tracking-[-0.02em] tabular-nums sm:text-[26px]">{crcShort(libre)}</b>
@@ -282,26 +283,9 @@ function i_label(ms: number, now: number) {
   return diaCR(ms) === diaCR(now) ? "hoy" : diaCorto(ms);
 }
 
-function Esqueleto() {
-  const b = "animate-pulse rounded-2xl bg-edge/60";
-  return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4" aria-label="Cargando el panel">
-      <div className={`h-20 w-2/3 ${b}`} />
-      <div className={`h-9 w-1/2 ${b}`} />
-      <div className={`h-11 ${b}`} />
-      <div className={`h-60 ${b}`} />
-      <div className="grid gap-3 md:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className={`h-24 ${b}`} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function PanelPage() {
   return (
-    <Suspense fallback={<Esqueleto />}>
+    <Suspense fallback={<Loading />}>
       <Panel />
     </Suspense>
   );

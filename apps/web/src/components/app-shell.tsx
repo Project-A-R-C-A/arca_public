@@ -42,6 +42,7 @@ const NAV: Section[] = [
 ];
 const ALL = NAV.flatMap((s) => s.items);
 const TABS = ["/panel", "/explorar", "/fiscalizador"].map((h) => ALL.find((i) => i.href === h)!);
+const RESTO = ALL.filter((i) => !TABS.includes(i));
 
 function Ico({ d, size = 19 }: { d: string; size?: number }) {
   return (
@@ -129,11 +130,35 @@ function Tabs() {
           {t.label}
         </Link>
       ))}
-      <button type="button" className={`${cls} ${drawer ? "text-accent" : "text-slate-blue"}`} onClick={() => setDrawer(!drawer)}>
+      <button type="button" aria-expanded={drawer} aria-haspopup="menu" className={`${cls} ${drawer || RESTO.some((i) => isOn(path, i.href)) ? "text-accent" : "text-slate-blue"}`} onClick={() => setDrawer(!drawer)}>
         <Ico d={I.more} size={22} />
         Más
       </button>
     </nav>
+  );
+}
+
+/** Hoja que sube desde los tres puntos con lo que no cabe en las pestañas. */
+function MoreSheet() {
+  const path = usePathname();
+  const { drawer, setDrawer } = useContext(Ctx);
+  if (!drawer) return null;
+  return (
+    <div className="md:hidden">
+      <div className="modal-fondo !z-40 !bg-black/30 !backdrop-blur-none" onClick={() => setDrawer(false)} />
+      <div role="menu" className="hoja fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom)+8px)] z-50 rounded-[22px] border border-edge bg-white p-2 shadow-[0_24px_50px_-20px_rgba(43,11,23,0.5)]">
+        {RESTO.map((i) => (
+          <Link key={i.href} href={i.href} role="menuitem" onClick={() => setDrawer(false)} className={`flex h-12 items-center gap-3 rounded-[14px] px-3.5 text-[15px] font-semibold ${isOn(path, i.href) ? "bg-mist text-accent" : "text-ink-blue/80 active:bg-mist"}`}>
+            <span className="text-steel"><Ico d={i.icon} size={20} /></span>
+            {i.label}
+          </Link>
+        ))}
+        <Link href="/" role="menuitem" onClick={() => setDrawer(false)} className="mt-1 flex h-12 items-center gap-3 border-t border-edge px-3.5 text-[15px] font-semibold text-slate-blue">
+          <Ico d={I.home} size={20} />
+          Página de inicio
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -169,9 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh bg-mist font-display text-ink-blue">
         {/* Barra lateral: fija en escritorio, cajón en el celular */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-edge bg-white transition-[transform,width] duration-200 md:sticky md:top-0 md:h-dvh md:translate-x-0 ${
-            drawer ? "translate-x-0 shadow-2xl" : "-translate-x-full"
-          } ${collapsed ? "md:w-[72px]" : "md:w-[248px]"}`}
+          className={`hidden flex-col border-r border-edge bg-white transition-[width] duration-200 md:sticky md:top-0 md:flex md:h-dvh ${collapsed ? "md:w-[72px]" : "md:w-[248px]"}`}
         >
           <div className={`flex flex-col gap-3 px-4 pb-3 pt-5 ${collapsed ? "md:items-center md:px-2" : ""}`}>
             <Link href="/panel" className="flex items-center" aria-label="Arca, panel">
@@ -200,20 +223,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
         </aside>
-        {drawer && <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setDrawer(false)} />}
 
         {/* Contenido */}
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-edge bg-white/90 px-4 backdrop-blur sm:px-7">
             <button
               type="button"
-              onClick={() => (window.matchMedia("(min-width: 768px)").matches ? toggle() : setDrawer(!drawer))}
-              aria-label="Menú"
+              onClick={toggle}
+              aria-label="Contraer o expandir el menú"
               title="Contraer o expandir el menú"
-              className="grid size-9 place-items-center rounded-[10px] text-slate-blue hover:bg-mist hover:text-accent"
+              className="hidden size-9 place-items-center rounded-[10px] text-slate-blue hover:bg-mist hover:text-accent md:grid"
             >
-              <span className="md:hidden"><Ico d={I.menu} size={20} /></span>
-              <span className="hidden md:block"><Ico d={I.side} size={20} /></span>
+              <Ico d={I.side} size={20} />
             </button>
             <Suspense fallback={<span />}>
               <Title />
@@ -229,6 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <Suspense fallback={null}>
           <Tabs />
+          <MoreSheet />
         </Suspense>
       </div>
     </Ctx.Provider>

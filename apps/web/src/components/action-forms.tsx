@@ -5,12 +5,14 @@ import { useActionState, useMemo, useState } from "react";
 import { executeExpense, requestExpense, reviewExpense, type ActionState } from "@/app/actions";
 import { crcShort } from "@/lib/format";
 
+import { Selector } from "./selector";
+
 function Result({ state }: { state: ActionState }) {
   if (!state) return null;
   return (
     <div
       role="status"
-      className={`mt-3 rounded-lg px-3 py-2 text-sm ${state.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"}`}
+      className={`aviso mt-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${state.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"}`}
     >
       {state.ok ? "✓ " : "✕ "}
       {state.message}
@@ -21,7 +23,7 @@ function Result({ state }: { state: ActionState }) {
           target="_blank"
           rel="noreferrer"
         >
-          Ver en Stellar ↗
+          Ver ↗
         </a>
       )}
     </div>
@@ -34,9 +36,9 @@ async function sha256Hex(data: ArrayBuffer | string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const input =
-  "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
-const label = "mb-1 block text-sm font-medium text-ink";
+const input = "campo";
+const label = "lab";
+const Gira = () => <span className="gira" aria-hidden />;
 
 export interface BudgetOption {
   id: number;
@@ -60,6 +62,7 @@ export function RequestForm({
   const [description, setDescription] = useState("");
   const [hash, setHash] = useState("");
   const [hashSource, setHashSource] = useState("");
+  const [lineCode, setLineCode] = useState("");
   const lines = useMemo(() => budgets.find((b) => b.id === budgetId)?.lines ?? [], [budgets, budgetId]);
 
   async function onFile(file: File | undefined) {
@@ -78,57 +81,38 @@ export function RequestForm({
       <input type="hidden" name="executor" value={executor} />
       <input type="hidden" name="invoiceHash" value={hash} />
       <div className="grid gap-4 sm:grid-cols-2">
+        <Selector name="budgetId" label="Presupuesto" value={String(budgetId)} onChange={(v) => { setBudgetId(Number(v)); setLineCode(""); }}
+          options={budgets.map((b) => ({ value: String(b.id), label: b.name }))} />
+        <Selector name="lineCode" label="Partida" value={lineCode || lines[0]?.code || ""} onChange={setLineCode}
+          options={[...lines.map((l) => ({ value: l.code, label: l.code, hint: crcShort(l.available) })), { value: "9.99.99 Partida inexistente", label: "9.99.99 Inexistente", hint: "prueba" }]} />
+        <Selector name="supplier" label="Proveedor" value={supplier} onChange={setSupplier}
+          options={suppliers.map((s) => ({ value: s.address, label: s.name }))} />
         <div>
-          <label className={label} htmlFor="budgetId">Presupuesto</label>
-          <select id="budgetId" name="budgetId" className={input} value={budgetId} onChange={(e) => setBudgetId(Number(e.target.value))}>
-            {budgets.map((b) => (
-              <option key={b.id} value={b.id}>#{b.id} · {b.name}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className={label} htmlFor="lineCode">Partida</label>
-          <select id="lineCode" name="lineCode" className={input} key={budgetId}>
-            {lines.map((l) => (
-              <option key={l.code} value={l.code}>{l.code} · {crcShort(l.available)} disp.</option>
-            ))}
-            <option value="9.99.99 Partida inexistente">9.99.99 Partida inexistente (para probar el rechazo)</option>
-          </select>
-        </div>
-        <div>
-          <label className={label} htmlFor="supplier">Proveedor</label>
-          <select id="supplier" name="supplier" className={input} value={supplier} onChange={(e) => setSupplier(e.target.value)}>
-            {suppliers.map((s) => (
-              <option key={s.address} value={s.address}>{s.name}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className={label} htmlFor="amount">Monto (colones)</label>
+          <label className={label} htmlFor="amount">Monto (₡)</label>
           <input id="amount" name="amount" inputMode="numeric" placeholder="25000000" className={input} value={amount} onChange={(e) => setAmount(e.target.value)} required />
         </div>
       </div>
       <div>
-        <label className={label} htmlFor="description">Descripción del bien o servicio</label>
+        <label className={label} htmlFor="description">Descripción</label>
         <input id="description" name="description" placeholder="Recarpeteo ruta cantonal 1-01-045" className={input} value={description} onChange={(e) => setDescription(e.target.value)} required />
       </div>
-      <div className="rounded-lg border border-dashed border-line p-3">
-        <p className="text-sm font-medium text-ink">Factura</p>
-        <p className="text-xs text-muted">El PDF no sale de tu computadora: solo se registra su huella SHA-256 en Stellar, y el contrato rechaza una factura repetida.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <input type="file" accept=".pdf,.xml,image/*" onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
-          <button type="button" onClick={sampleInvoice} className="rounded-md border border-line px-3 py-1.5 text-sm hover:border-brand">
-            Usar factura de ejemplo
-          </button>
+      <div className="rounded-2xl border-[1.5px] border-dashed border-edge bg-mist/60 p-3.5">
+        <p className="lab !mb-2" title="Solo se guarda su huella SHA-256; el archivo no sale de tu equipo.">Factura</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="btn btn-sec btn-sm cursor-pointer">
+            Subir archivo
+            <input type="file" accept=".pdf,.xml,image/*" onChange={(e) => onFile(e.target.files?.[0])} className="sr-only" />
+          </label>
+          <button type="button" onClick={sampleInvoice} className="btn btn-sec btn-sm">Usar ejemplo</button>
         </div>
         {hash && (
           <p className="mt-2 break-all font-mono text-xs text-muted">
-            {hash} <span className="font-sans">· {hashSource}</span>
+            {hash} <span className="font-sans">· {hashSource.split(" (")[0]}</span>
           </p>
         )}
       </div>
-      <button disabled={pending || !hash} className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50">
-        {pending ? "Firmando y enviando a Stellar…" : "Solicitar pago"}
+      <button disabled={pending || !hash} className="btn w-full sm:w-auto">
+        {pending ? <><Gira /> Enviando…</> : "Solicitar pago"}
       </button>
       <Result state={state} />
     </form>
@@ -143,17 +127,17 @@ export function ReviewForm({ expenseId, score }: { expenseId: number; score: num
       <textarea
         name="note"
         rows={2}
-        className={input}
-        placeholder={score >= 70 ? "Riesgo alto: para aprobar, el contrato exige una justificación escrita" : "Nota (opcional)"}
+        className={`${input} !min-h-[72px]`}
+        placeholder={score >= 70 ? "Justificación (obligatoria)" : "Nota (opcional)"}
       />
-      <div className="flex gap-2">
-        <button name="decision" value="approve" disabled={pending} className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-50">
+      <div className="flex flex-wrap gap-2">
+        <button name="decision" value="approve" disabled={pending} className="btn flex-1 sm:flex-none">
           Aprobar
         </button>
-        <button name="decision" value="reject" disabled={pending} className="rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+        <button name="decision" value="reject" disabled={pending} className="btn btn-rojo flex-1 sm:flex-none">
           Rechazar
         </button>
-        {pending && <span className="self-center text-sm text-muted">Enviando a Stellar…</span>}
+        {pending && <span className="flex items-center gap-2 self-center text-sm text-muted"><Gira /> Enviando…</span>}
       </div>
       <Result state={state} />
     </form>
@@ -166,8 +150,8 @@ export function ExecuteForm({ executor, expenseId }: { executor: string; expense
     <form action={action}>
       <input type="hidden" name="executor" value={executor} />
       <input type="hidden" name="expenseId" value={expenseId} />
-      <button disabled={pending} className="rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white hover:bg-black disabled:opacity-50">
-        {pending ? "Pagando…" : "Ejecutar pago"}
+      <button disabled={pending} className="btn btn-sm">
+        {pending ? <><Gira /> Pagando…</> : "Pagar"}
       </button>
       <Result state={state} />
     </form>
