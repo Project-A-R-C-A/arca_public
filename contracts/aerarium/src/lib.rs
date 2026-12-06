@@ -3,7 +3,8 @@
 //!
 //! Un solo contrato cubre el ciclo de compras públicas del MVP:
 //! registro de actores → presupuesto por partidas → solicitud de gasto →
-//! aprobación con puntaje de riesgo (IA) → pago al proveedor.
+//! aprobación con puntaje de riesgo (IA) → pago al proveedor → acta de
+//! recepción, que libera la retención.
 //!
 //! Las "unidades presupuestarias" son saldos internos por partida: no existe
 //! ninguna función para transferirlas, así que no pueden circular ni venderse.
@@ -18,6 +19,10 @@ use soroban_sdk::{
 /// Puntaje a partir del cual un gasto se considera de riesgo alto y exige
 /// una justificación del fiscalizador para aprobarlo.
 pub const HIGH_RISK: u32 = 70;
+
+/// Parte de cada pago (en puntos básicos) que el contrato retiene hasta que
+/// la institución firma el acta de recepción: 1000 = 10 %.
+pub const RETENTION_BPS: i128 = 1_000;
 
 const DAY_IN_LEDGERS: u32 = 17_280;
 const TTL_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
@@ -93,7 +98,12 @@ pub enum ExpenseStatus {
     Requested,
     Approved,
     Rejected,
+    /// Pagado, con la retención todavía en el contrato.
     Executed,
+    /// Acta de recepción firmada: la retención se pagó al proveedor.
+    Delivered,
+    /// La entrega falló: la retención volvió a la partida.
+    Withheld,
 }
 
 #[contracttype]
@@ -111,6 +121,10 @@ pub struct Expense {
     /// Puntaje de riesgo 0–100 calculado por el motor de IA.
     pub risk_score: u32,
     pub note: String,
+    /// Monto retenido al pagar, pendiente del acta de recepción.
+    pub retained: i128,
+    /// SHA-256 del acta de recepción, cuando se firma.
+    pub delivery_hash: Option<BytesN<32>>,
     pub requested_at: u64,
     pub updated_at: u64,
 }
@@ -153,6 +167,7 @@ pub enum Error {
     InvalidRiskScore = 18,
     JustificationRequired = 19,
     InvalidExpiry = 20,
+    JustificationRequiredToWithhold = 21,
 }
 
 // ──────────────────────────── Eventos ────────────────────────────
@@ -233,7 +248,29 @@ pub struct ExpenseExecuted {
     pub expense_id: u64,
     #[topic]
     pub supplier: Address,
+    /// Lo que recibió el proveedor ahora (el monto menos la retención).
     pub amount: i128,
+    pub retained: i128,
+}
+
+#[contractevent]
+pub struct DeliveryConfirmed {
+    #[topic]
+    pub expense_id: u64,
+    #[topic]
+    pub supplier: Address,
+    /// Retención liberada al proveedor.
+    pub amount: i128,
+    pub delivery_hash: BytesN<32>,
+}
+
+#[contractevent]
+pub struct RetentionWithheld {
+    #[topic]
+    pub expense_id: u64,
+    /// Retención que vuelve a la partida.
+    pub amount: i128,
+    pub reason: String,
 }
 
 // ─────────────────────────── Contrato ────────────────────────────
@@ -393,18 +430,21 @@ impl Aerarium {
         Ok(())
     }
 
-    /// Cierra el período. Lo no ejecutado se reporta como quemado.
+    /// Cierra el período. Lo no ejecutado se reporta como quemado; lo que sigue
+    /// comprometido (retenciones pendientes) no se quema: se puede liquidar
+    /// después con el acta de recepción o retenerlo.
     pub fn close_budget(env: Env, budget_id: u64) -> Result<i128, Error> {
         admin(&env).require_auth();
         let mut budget = load_budget(&env, budget_id)?;
         if budget.status != BudgetStatus::Approved {
             return Err(Error::BudgetNotApproved);
         }
-        let mut spent: i128 = 0;
+        let mut used: i128 = 0;
         for code in budget.line_codes.iter() {
-            spent += load_line(&env, budget_id, &code)?.spent;
+            let line = load_line(&env, budget_id, &code)?;
+            used += line.spent + line.committed;
         }
-        let burned = budget.total - spent;
+        let burned = budget.total - used;
         budget.status = BudgetStatus::Closed;
         set_persistent(&env, &DataKey::Budget(budget_id), &budget);
         BudgetClosed { budget_id, burned }.publish(&env);
@@ -469,6 +509,8 @@ impl Aerarium {
             status: ExpenseStatus::Requested,
             risk_score: 0,
             note: String::from_str(&env, ""),
+            retained: 0,
+            delivery_hash: None,
             requested_at: now,
             updated_at: now,
         };
@@ -516,7 +558,8 @@ impl Aerarium {
     }
 
     /// La institución ejecuta un gasto aprobado: el contrato paga al proveedor
-    /// con el activo de Stellar y la partida queda consumida.
+    /// con el activo de Stellar, menos la retención, que queda reservada en la
+    /// partida hasta el acta de recepción.
     pub fn execute_expense(env: Env, institution: Address, expense_id: u64) -> Result<(), Error> {
         institution.require_auth();
         require_role(&env, &institution, Role::Institution)?;
@@ -531,23 +574,89 @@ impl Aerarium {
         // El proveedor pudo ser inhabilitado entre la aprobación y el pago.
         require_role(&env, &expense.supplier, Role::Supplier)?;
 
+        let retained = expense.amount * RETENTION_BPS / 10_000;
+        let paid = expense.amount - retained;
+
+        // La retención sigue comprometida en la partida: no se puede volver a gastar.
         let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
-        line.committed -= expense.amount;
-        line.spent += expense.amount;
+        line.committed -= paid;
+        line.spent += paid;
         set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
 
         expense.status = ExpenseStatus::Executed;
+        expense.retained = retained;
         expense.updated_at = env.ledger().timestamp();
         set_persistent(&env, &DataKey::Expense(expense_id), &expense);
 
-        let token_id: Address = env.storage().instance().get(&DataKey::Token).unwrap();
-        token::Client::new(&env, &token_id).transfer(
-            &env.current_contract_address(),
-            &expense.supplier,
-            &expense.amount,
-        );
-        ExpenseExecuted { expense_id, supplier: expense.supplier, amount: expense.amount }
-            .publish(&env);
+        pay(&env, &expense.supplier, paid);
+        ExpenseExecuted { expense_id, supplier: expense.supplier, amount: paid, retained }.publish(&env);
+        Ok(())
+    }
+
+    /// La institución firma el acta de recepción (su SHA-256): confirma que el
+    /// bien o servicio se entregó y el contrato le paga la retención al
+    /// proveedor. Un acta no se puede reutilizar, igual que una factura.
+    pub fn confirm_delivery(
+        env: Env,
+        institution: Address,
+        expense_id: u64,
+        delivery_hash: BytesN<32>,
+    ) -> Result<(), Error> {
+        institution.require_auth();
+        require_role(&env, &institution, Role::Institution)?;
+        let mut expense = load_expense(&env, expense_id)?;
+        if expense.status != ExpenseStatus::Executed {
+            return Err(Error::InvalidExpenseStatus);
+        }
+        let budget = load_budget(&env, expense.budget_id)?;
+        if budget.institution != institution {
+            return Err(Error::NotAuthorized);
+        }
+        let doc_key = DataKey::Invoice(delivery_hash.clone());
+        if env.storage().persistent().has(&doc_key) {
+            return Err(Error::InvoiceAlreadyUsed);
+        }
+        set_persistent(&env, &doc_key, &expense_id);
+
+        let amount = expense.retained;
+        let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
+        line.committed -= amount;
+        line.spent += amount;
+        set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+
+        expense.status = ExpenseStatus::Delivered;
+        expense.delivery_hash = Some(delivery_hash.clone());
+        expense.updated_at = env.ledger().timestamp();
+        set_persistent(&env, &DataKey::Expense(expense_id), &expense);
+
+        if amount > 0 {
+            pay(&env, &expense.supplier, amount);
+        }
+        DeliveryConfirmed { expense_id, supplier: expense.supplier, amount, delivery_hash }.publish(&env);
+        Ok(())
+    }
+
+    /// El fiscalizador retiene definitivamente la retención de un gasto cuya
+    /// entrega falló. El monto vuelve a la partida y el motivo queda en la cadena.
+    pub fn withhold_retention(env: Env, expense_id: u64, reason: String) -> Result<(), Error> {
+        admin(&env).require_auth();
+        if reason.len() == 0 {
+            return Err(Error::JustificationRequiredToWithhold);
+        }
+        let mut expense = load_expense(&env, expense_id)?;
+        if expense.status != ExpenseStatus::Executed {
+            return Err(Error::InvalidExpenseStatus);
+        }
+        let amount = expense.retained;
+        let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
+        line.committed -= amount;
+        set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+
+        expense.status = ExpenseStatus::Withheld;
+        expense.note = reason.clone();
+        expense.updated_at = env.ledger().timestamp();
+        set_persistent(&env, &DataKey::Expense(expense_id), &expense);
+        RetentionWithheld { expense_id, amount, reason }.publish(&env);
         Ok(())
     }
 
@@ -577,6 +686,11 @@ impl Aerarium {
 }
 
 // ─────────────────────────── Auxiliares ──────────────────────────
+
+fn pay(env: &Env, to: &Address, amount: i128) {
+    let token_id: Address = env.storage().instance().get(&DataKey::Token).unwrap();
+    token::Client::new(env, &token_id).transfer(&env.current_contract_address(), to, &amount);
+}
 
 fn admin(env: &Env) -> Address {
     env.storage().instance().get(&DataKey::Admin).unwrap()

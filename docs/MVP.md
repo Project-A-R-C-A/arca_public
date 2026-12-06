@@ -2,34 +2,40 @@
 
 **Entrega: martes 8 dic, 11:59 p. m.** Hay que presentar el producto funcionando en Stellar, el pitch con demo y el borrador del scope of work para Instawards.
 
-El objetivo de la demo es mostrar **un ciclo completo** sobre Stellar Testnet, incluido un pago que el contrato rechaza, para que se vea por qué hace falta blockchain y por qué hace falta IA.
+La demo muestra **una sola funcionalidad**: cómo la blockchain resuelve el problema principal. Hoy el dinero público o condicionado se controla **después** de gastarlo (la liquidación llega meses tarde). Con Arca, las reglas del fondo viven en un contrato de Stellar y el control pasa a ser **antes**: si un pago rompe una regla, la transacción no existe.
 
-## Historia de la demo (3 minutos)
+Las páginas por rol (financiador, fiscalizador, institución, proveedor), la revisión con IA, la retención por acta, los reportes y la verificación de facturas siguen en el código, pero salen del menú: son los siguientes sprints.
 
-1. **Autoridad presupuestaria** crea "Infraestructura vial 2026" por ₡100M con dos partidas, y el órgano fiscalizador lo aprueba. En paralelo, un **fondo de cooperación** le asigna ₡40M a una **ONG**: es el mismo protocolo para otro cliente.
-2. **Municipalidad** solicita un pago a un proveedor y adjunta la factura (se guarda su hash SHA-256).
-3. **Riesgo**: bajo. El fiscalizador aprueba con un clic.
-4. **Pago**: el contrato transfiere ₡25M en un colón de prueba al proveedor. Se muestra la transacción en stellar.expert.
-5. **Intentos que fallan**: la misma factura otra vez → rechazada; ₡30M en una partida de ₡20M → rechazado; un proveedor no registrado → rechazado.
-6. **Riesgo alto**: ₡15M, cuando el histórico es de ₡4,5M (+233 %) → 94/100. Aprobarlo exige una justificación escrita, que queda en la cadena. El fiscalizador lo rechaza.
-7. **Explorador público**: cualquier persona ve la línea de tiempo del presupuesto y lo que queda disponible.
+## Historia de la demo (3 minutos), todo en la portada `/`
+
+1. **El problema** (30 s): el control llega después. El desvío se descubre en la liquidación, cuando el dinero ya no está.
+2. **Las reglas del fondo** (30 s): "Infraestructura vial 2026", ₡100M, dos partidas con su saldo, proveedores autorizados y fecha de vencimiento, leídos en vivo del contrato. Enlace al contrato en stellar.expert.
+3. **Intentá pagar** (90 s), cada intento va de verdad al contrato en Testnet:
+   - Proveedor no autorizado → rechazado por el contrato.
+   - Más que el saldo de la partida → rechazado.
+   - Una partida que el presupuesto no tiene → rechazado.
+   - Una factura ya cobrada → rechazada.
+   - Pago correcto → tres transacciones (validación, autorización, pago) y el dinero llega **directo al proveedor**, sin pasar por la cuenta de la institución.
+4. **La prueba es pública** (30 s): la lista de pagos con su transacción. Cualquiera la verifica sin pedirle nada a la institución. "Seguir el dinero" abre el explorador.
+
+**Contra lo que hay:** otras propuestas registran evidencia en blockchain para auditar después. Arca impide el pago antes y lo hace directo al proveedor, y ya funciona en Testnet.
 
 ## Capas y alcance
 
 | Capa | En el MVP | Responsable | Estado |
 |---|---|---|---|
-| **Contrato Soroban** (`contracts/aerarium`) | Identidad y roles, presupuestos con partidas, modificaciones, cierre con quema, solicitud → revisión → pago con un activo de Stellar, eventos | Josué Valles | ✅ Escrito, 15 tests pasan |
-| **Despliegue Testnet** | Colón de prueba (SAC), contrato, cuentas demo y datos (`scripts/deploy-testnet.sh`) | Josué Valles | ✅ [Contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CDENXPP5WGQUJ5FMIVQG5DBMFIXLFSKF2QYNAWEBY2B7TZM5BRETC254) |
+| **Contrato Soroban** (`contracts/aerarium`) | Identidad y roles, presupuestos con partidas, modificaciones, cierre con quema, solicitud → revisión → pago con un activo de Stellar, eventos | Josué Valles | ✅ Escrito, 19 tests pasan |
+| **Despliegue Testnet** | Colón de prueba (SAC), contrato, cuentas demo y datos (`scripts/deploy-testnet.sh`) | Josué Valles | ✅ [Contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR) |
 | **Riesgo** | Reglas base en TypeScript dentro de la web (ya funcionan). Motor de IA opcional por `RISK_ENGINE_URL` | Oscar Wu | Reglas ✅, IA pendiente |
-| **Web** (`apps/web`) | Fiscalizador, Ejecutor (muni y ONG), Proveedor y Explorador público. Firma el servidor con cuentas de Testnet | Oscar (diseño) + Josué Valles | ✅ Funciona, falta diseño y wallet |
-| **Eventos** | La web lee los eventos del contrato por RPC (`getEvents`) para la línea de tiempo | Josué Valles | ✅ |
+| **Web** (`apps/web`) | Fiscalizador (gastos, presupuestos, actores), Financiador, Ejecutor (muni y ONG), Proveedor y Explorador público. Cada función del contrato tiene su pantalla. Firma el servidor con cuentas de Testnet | Oscar (diseño) + Josué Valles | ✅ Funciona, falta diseño y wallet |
+| **Eventos e indexador** | La web lee los eventos por RPC y los copia a Postgres con vistas SQL para reportes y para la IA. Sin base, sigue leyendo del RPC | Josué Valles | ✅ |
 | **Landing y marca** | Una página: problema, solución, clientes y enlace a la demo | Oscar | Pendiente |
 
 ## Decisiones para llegar a tiempo
 
 - **Un solo contrato** en lugar de cuatro. Identidad, presupuesto, unidades y gastos están en módulos del mismo contrato. Separarlos en varios contratos queda como entregable del Instaward.
 - **Las unidades presupuestarias son saldos internos sin función de transferencia.** No hace falta un token SEP-41 propio para mostrar que no circulan. El dinero sí es un activo real de Stellar (SAC), en un colón de prueba.
-- **Sin backend aparte ni base de datos en la hackathon.** La cadena es la base de datos: la web lee el contrato y sus eventos directo por RPC, y escribe con server actions. Los PDF de facturas solo se hashean en el navegador y no se suben.
+- **Sin backend aparte en la hackathon.** La cadena es la fuente de verdad: la web lee el contrato por RPC y escribe con server actions. Postgres solo guarda una copia de los eventos (el RPC los borra a los 7 días) y es opcional. Los PDF de facturas solo se hashean en el navegador y no se suben.
 - **Firma el servidor** con cuentas de Testnet para que la demo no dependa de una extensión. La wallet (Stellar Wallets Kit) se agrega si da tiempo; si no, va al sprint.
 - **La IA da un puntaje, no decide.** El contrato hace cumplir las reglas obligatorias; la IA solo señala qué conviene revisar y la decisión la toma una persona.
 

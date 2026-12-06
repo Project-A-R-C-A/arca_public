@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import Loading from "./loading";
 
-import { getChainState } from "@/lib/chain";
+import { liveChainState } from "@/lib/chain";
 import { STATUS_LABEL, crcShort, pct } from "@/lib/format";
 import { HIGH, scoreExpense } from "@/lib/risk";
 import type { Expense } from "@/lib/types";
@@ -86,7 +86,7 @@ async function Panel() {
   await io();
   const now = new Date();
   const nowMs = now.getTime();
-  const s = await getChainState();
+  const s = await liveChainState();
 
   const live = s.budgets.filter((b) => b.status !== "Draft");
   const total = live.reduce((a, b) => a + b.total, 0);

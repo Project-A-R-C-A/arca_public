@@ -4,7 +4,7 @@
 
 ## 01 · El proyecto
 
-- **Nombre:** Aerarium (provisional)
+- **Nombre:** Arca
 - **País o capítulo:** Costa Rica
 - **¿Qué están construyendo?** Una plataforma de presupuestos programables sobre Stellar: el dinero de un fondo público o de cooperación solo puede pagarse a proveedores autorizados, contra la partida correcta y dentro del plazo. Un motor de IA marca los gastos de riesgo antes de aprobarlos y cualquier persona puede verificar cada pago en la cadena.
 - **Repo:** https://github.com/Project-A-R-C-A/arca_public
@@ -20,7 +20,7 @@
 ## 03 · Elegibilidad (por confirmar)
 
 - Participación en el capítulo de Stellar Costa Rica: **pendiente, hay que contactar al Chapter Lead.**
-- ¿Construyen sobre Stellar? **Sí.** Contrato Soroban con 15 tests, [desplegado en Testnet](https://stellar.expert/explorer/testnet/contract/CDENXPP5WGQUJ5FMIVQG5DBMFIXLFSKF2QYNAWEBY2B7TZM5BRETC254) con una web que solicita, revisa y paga.
+- ¿Construyen sobre Stellar? **Sí.** Contrato Soroban con 19 tests, [desplegado en Testnet](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR) con una web que solicita, revisa y paga.
 - Etapa: **idea o prototipo**, que pasa a **MVP con usuarios de prueba** con el sprint.
 - Evidencia de usuarios: validación con la Contraloría General de la República (pendiente documentar) y conversaciones con cooperación y municipalidades (pendiente).
 - Instawards previos: **ninguno** (confirmar que nadie del equipo tiene uno activo ni otro proyecto SCF en ejecución).
