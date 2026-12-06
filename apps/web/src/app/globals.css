@@ -1,25 +1,26 @@
 @import "tailwindcss";
 
-/* Paleta provisional: Oscar define la identidad final. */
+/* Paleta Arca: vino premium. */
 @theme {
-  --color-ink: #13201b;
-  --color-muted: #5b6b64;
-  --color-line: #dfe5e1;
-  --color-paper: #f6f7f4;
-  --color-brand: #1f6b52;
-  --color-brand-dark: #17533f;
+  --color-ink: #2b0b17;
+  --color-muted: #77565f;
+  --color-line: #ecdedd;
+  --color-paper: #fbf6f5;
+  --color-brand: #6d1a36;
+  --color-brand-dark: #4e1226;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: var(--font-jakarta), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  /* Landing (lenguaje visual de Crymbo) */
-  --color-mist: #f6fafd;
-  --color-navy: #0a1931;
-  --color-ink-blue: #0a1931;
-  --color-slate-blue: #3f6485;
-  --color-edge: #dbe6f0;
-  --color-accent: #1a3d63;
-  --color-steel: #4a7fa7;
-  --color-sky: #b3cfe5;
+  --font-display: var(--font-bricolage), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Landing (vino premium) */
+  --color-mist: #fbf6f5;
+  --color-navy: #2b0b17;
+  --color-ink-blue: #2b0b17;
+  --color-slate-blue: #77565f;
+  --color-edge: #ecdedd;
+  --color-accent: #6d1a36;
+  --color-steel: #a8506b;
+  --color-sky: #ecd0d7;
+  --color-rose: #e9a6ba;
 }
 
 body {
@@ -61,8 +62,8 @@ body { overflow-x: clip; }
 
 .grid-bg {
   background-image:
-    linear-gradient(to right, rgb(74 127 167 / 0.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(74 127 167 / 0.09) 1px, transparent 1px);
+    linear-gradient(to right, rgb(168 80 107 / 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(168 80 107 / 0.09) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 70% 80% at 50% 30%, #000 20%, transparent 75%);
 }
@@ -86,52 +87,8 @@ body { overflow-x: clip; }
 }
 
 /* Azul de la paleta: botón y tarjeta */
-.btn-premium { background: #1a3d63; transition: background-color 0.2s; }
-.btn-premium:hover { background: #0a1931; }
-.card-blue {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 1.75rem;
-  color: #fff;
-  background:
-    radial-gradient(120% 90% at 0% 0%, rgb(179 207 229 / 0.38) 0%, transparent 55%),
-    linear-gradient(135deg, #4a7fa7 0%, #1a3d63 50%, #0a1931 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.3),
-    inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    0 36px 60px -30px rgb(10 25 49 / 0.75);
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.card-blue::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: repeating-radial-gradient(circle at 105% -10%, rgb(255 255 255 / 0.08) 0 1px, transparent 1px 13px);
-  mask-image: linear-gradient(135deg, #000 0%, transparent 70%);
-}
-.card-blue::after {
-  content: "";
-  position: absolute;
-  inset: -20% -60%;
-  z-index: -1;
-  background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.16) 50%, transparent 62%);
-  transform: translateX(-35%);
-  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.card-blue:hover { transform: translateY(-4px); }
-.card-blue:hover::after { transform: translateX(35%); }
-.chip {
-  width: 2.6rem;
-  height: 2rem;
-  border-radius: 0.45rem;
-  background:
-    linear-gradient(90deg, transparent 32%, rgb(15 23 42 / 0.25) 32% 34%, transparent 34% 66%, rgb(15 23 42 / 0.25) 66% 68%, transparent 68%),
-    linear-gradient(0deg, transparent 46%, rgb(15 23 42 / 0.25) 46% 54%, transparent 54%),
-    linear-gradient(135deg, #f1f5f9, #94a3b8 55%, #e2e8f0);
-  box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.2);
-}
+.btn-premium { background: #6d1a36; transition: background-color 0.2s; }
+.btn-premium:hover { background: #2b0b17; }
 .photo { transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 li:hover .photo { transform: scale(1.05); }
 
@@ -148,8 +105,8 @@ li:hover .photo { transform: scale(1.05); }
   border-radius: 9999px;
   font-weight: 800;
   color: #fff;
-  background: radial-gradient(circle at 30% 25%, #b3cfe5, #4a7fa7 70%);
-  box-shadow: 0 8px 16px -8px rgb(26 61 99 / 0.7);
+  background: radial-gradient(circle at 30% 25%, #ecd0d7, #a8506b 70%);
+  box-shadow: 0 8px 16px -8px rgb(109 26 54 / 0.7);
   opacity: 0;
   left: 4%;
   translate: -50% 0;
@@ -165,7 +122,7 @@ li:hover .photo { transform: scale(1.05); }
   50%, 100% { left: 96%; opacity: 0; }
 }
 @keyframes flow-no {
-  0%, 50% { left: 4%; opacity: 0; background: radial-gradient(circle at 30% 25%, #b3cfe5, #4a7fa7 70%); }
+  0%, 50% { left: 4%; opacity: 0; background: radial-gradient(circle at 30% 25%, #ecd0d7, #a8506b 70%); }
   54% { left: 4%; opacity: 1; }
   68% { left: 42%; }
   72% { left: 41%; background: radial-gradient(circle at 30% 25%, #f87171, #b91c1c 70%); }
@@ -191,8 +148,6 @@ li:hover .photo { transform: scale(1.05); }
   .flow-tag-ok { opacity: 1; }
 }
 
-.photo { transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
-li:hover .photo { transform: scale(1.05); }
 
 /* Entrada del menú de la landing: baja suave y los enlaces aparecen uno tras otro */
 @keyframes nav-in { from { opacity: 0; transform: translateY(-100%); } }
@@ -224,3 +179,57 @@ li:hover .photo { transform: scale(1.05); }
 /* Entrada para bloques (sin cambiar su display) */
 .rise { animation: letter-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 0.05s); }
 @media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
+
+/* ───── Lenguaje gráfico (inspirado en Plaxp): esquinas asimétricas ───── */
+.c-btn { border-radius: 0.7rem 0.7rem 1.55rem 0.7rem; }
+.c-tick { border-radius: 0.45rem 0.45rem 0.9rem 0.45rem; }
+.c-card-sm { border-radius: 1.1rem 2.4rem 1.1rem 1.1rem; }
+.c-card { border-radius: 1.5rem 4.75rem 1.5rem 1.5rem; }
+.c-section { border-radius: 2rem 7rem 2rem 2rem; }
+@media (max-width: 640px) {
+  .c-card { border-radius: 1.25rem 3rem 1.25rem 1.25rem; }
+  .c-section { border-radius: 1.5rem 4rem 1.5rem 1.5rem; }
+}
+
+/* Halo alrededor del botón principal */
+.halo {
+  display: inline-flex;
+  padding: 0.4rem;
+  border-radius: 1rem 1rem 1.95rem 1rem;
+  background: rgb(233 166 186 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(233 166 186 / 0.18);
+}
+.halo-light { background: rgb(255 255 255 / 0.12); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+.btn-glow { box-shadow: 0 14px 36px -12px rgb(168 80 107 / 0.9); }
+
+/* Hero oscuro vino */
+.hero-dark {
+  background:
+    radial-gradient(60% 55% at 50% -5%, rgb(168 80 107 / 0.5), transparent 70%),
+    radial-gradient(45% 45% at 100% 85%, rgb(109 26 54 / 0.55), transparent 70%),
+    radial-gradient(40% 40% at 0% 60%, rgb(109 26 54 / 0.35), transparent 70%),
+    #17050b;
+}
+.grid-bg-dark {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 70% at 50% 20%, #000 15%, transparent 75%);
+}
+
+/* Tarjeta blanca con un degradado suave en la esquina (como la del hero de Plaxp) */
+.card-soft { background: radial-gradient(70% 90% at 0% 0%, rgb(236 208 215 / 0.55), transparent 60%), #fff; }
+.card-sheen { background: radial-gradient(80% 70% at 0% 0%, rgb(168 80 107 / 0.45), transparent 60%), radial-gradient(60% 60% at 100% 100%, rgb(109 26 54 / 0.6), transparent 70%); }
+
+/* Fotos con tinte vino que se aclara al pasar el cursor */
+.tint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(145deg, rgb(109 26 54 / 0.62) 0%, rgb(168 80 107 / 0.22) 55%, rgb(43 11 23 / 0.1) 100%);
+  mix-blend-mode: multiply;
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tint:hover::after, li:hover .tint::after { opacity: 0.35; }
