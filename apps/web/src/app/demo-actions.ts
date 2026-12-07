@@ -55,7 +55,7 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
   const line = budget?.lines.find((l) => l.code === DEMO_LINE);
   const supplierAddr = Object.values(s.actors).find((a) => a.role === "Supplier" && a.active && a.name.startsWith("Constructora"))?.address;
   if (!budget || !line || !supplierAddr) {
-    return { ok: false, scenario, rule: "Demo", message: "No encontré el presupuesto de la demo. Corré scripts/deploy-testnet.sh." };
+    return { ok: false, scenario, rule: "Demo", message: "No se encontró el presupuesto de la demo. Hay que correr scripts/deploy-testnet.sh." };
   }
   const BUDGET_ID = budget.id;
 
@@ -70,7 +70,8 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
     "Bacheo de emergencia en ruta cantonal 1-01-012",
     "Barandas de seguridad en el puente del río Seco",
   ];
-  let description = WORKS[Math.floor(Math.random() * WORKS.length)];
+  // Se rotan en orden para que la lista pública no repita la misma obra seguida.
+  let description = WORKS[s.expenses.length % WORKS.length];
 
   if (scenario === "unknown_supplier") {
     supplier = Keypair.random().publicKey();
