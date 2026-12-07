@@ -16,6 +16,7 @@ type Section = { title?: string; items: Item[] };
 
 const I = {
   panel: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
+  demo: "M8 5.5v13l10.5-6.5L8 5.5Z",
   budgets: "M4 19h16M7 16V9m5 7V5m5 11v-4",
   review: "M9 12l2 2 4-4M12 3l7.5 3v5.5c0 4.4-3 7.6-7.5 9.5-4.5-1.9-7.5-5.1-7.5-9.5V6L12 3Z",
   muni: "M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6",
@@ -28,7 +29,7 @@ const I = {
 };
 
 const NAV: Section[] = [
-  { items: [{ href: "/panel", label: "Panel", icon: I.panel }] },
+  { items: [{ href: "/demo", label: "Probar un pago", icon: I.demo }, { href: "/panel", label: "Panel", icon: I.panel }] },
   { title: "Fondos", items: [{ href: "/explorar", label: "Presupuestos", icon: I.budgets }] },
   {
     title: "Pagos",
@@ -41,7 +42,7 @@ const NAV: Section[] = [
   { title: "Proveedores", items: [{ href: "/proveedor", label: "Pagos recibidos", icon: I.supplier }] },
 ];
 const ALL = NAV.flatMap((s) => s.items);
-const TABS = ["/panel", "/explorar", "/fiscalizador"].map((h) => ALL.find((i) => i.href === h)!);
+const TABS = ["/demo", "/panel", "/explorar"].map((h) => ALL.find((i) => i.href === h)!);
 const RESTO = ALL.filter((i) => !TABS.includes(i));
 
 function Ico({ d, size = 19 }: { d: string; size?: number }) {
