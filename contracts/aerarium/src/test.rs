@@ -355,3 +355,104 @@ fn withheld_retention_returns_to_line() {
         Err(Ok(Error::InvalidExpenseStatus))
     );
 }
+
+// ───── Robustez: muchos pagos chicos, reglas que cambian a mitad de camino ─────
+// Con retención del 10 %: al pagar sale el 90 % y el 10 % sigue comprometido en la partida.
+
+impl<'a> Setup<'a> {
+    fn approve_and_pay(&self, id: u64) {
+        self.client.review_expense(&id, &true, &10, &s(&self.env, ""));
+        self.client.execute_expense(&self.muni, &id);
+    }
+}
+
+#[test]
+fn many_small_requests_cannot_exceed_line() {
+    // Partida de ₡20M: veinte pagos de ₡1M pasan (diez pagados, diez pendientes),
+    // el veintiuno no, aunque cada uno por separado sea "chico".
+    let t = setup();
+    for n in 0..20u8 {
+        let id = t.request("1.08.05", M, n + 1).unwrap();
+        if n % 2 == 0 {
+            t.approve_and_pay(id);
+        }
+    }
+    assert_eq!(t.request("1.08.05", M, 99), Err(Error::InsufficientBudget));
+    let line = t.client.get_line(&t.budget_id, &s(&t.env, "1.08.05")).unwrap();
+    // 10 pagados: ₡9M gastados + ₡1M retenidos; 10 pendientes: ₡10M reservados.
+    assert_eq!((line.spent, line.committed, line.available()), (9 * M, 11 * M, 0));
+}
+
+#[test]
+fn rejected_request_frees_budget_for_the_next_one() {
+    let t = setup();
+    let id = t.request("1.08.05", 20 * M, 1).unwrap();
+    assert_eq!(t.request("1.08.05", M, 2), Err(Error::InsufficientBudget));
+    t.client.review_expense(&id, &false, &80, &s(&t.env, "No corresponde"));
+    let next = t.request("1.08.05", 20 * M, 3).unwrap();
+    t.approve_and_pay(next);
+    assert_eq!(t.token.balance(&t.supplier), 18 * M);
+}
+
+#[test]
+fn an_expense_is_paid_only_once() {
+    let t = setup();
+    let id = t.request("5.02.02", 5 * M, 1).unwrap();
+    t.approve_and_pay(id);
+    assert_eq!(t.client.try_execute_expense(&t.muni, &id), Err(Ok(Error::InvalidExpenseStatus)));
+    assert_eq!(
+        t.client.try_review_expense(&id, &false, &0, &s(&t.env, "")),
+        Err(Ok(Error::InvalidExpenseStatus))
+    );
+    assert_eq!(t.token.balance(&t.supplier), 4_500_000);
+}
+
+#[test]
+fn modification_while_pending_keeps_the_reservation() {
+    // Cambio de regla a mitad de camino: mover saldo libre no toca lo reservado.
+    let t = setup();
+    let e = &t.env;
+    let id = t.request("1.08.05", 15 * M, 1).unwrap();
+    t.client.modify_budget(&t.budget_id, &s(e, "1.08.05"), &s(e, "5.02.02"), &(5 * M));
+    assert_eq!(t.request("1.08.05", M, 2), Err(Error::InsufficientBudget));
+    t.approve_and_pay(id);
+    let line = t.client.get_line(&t.budget_id, &s(e, "1.08.05")).unwrap();
+    assert_eq!((line.allocated, line.spent, line.committed, line.available()), (15 * M, 13_500_000, 1_500_000, 0));
+}
+
+#[test]
+fn supplier_revoked_after_approval_is_not_paid() {
+    let t = setup();
+    let id = t.request("5.02.02", 5 * M, 1).unwrap();
+    t.client.review_expense(&id, &true, &10, &s(&t.env, ""));
+    t.client.revoke_actor(&t.supplier);
+    assert!(t.client.try_execute_expense(&t.muni, &id).is_err());
+    assert_eq!(t.token.balance(&t.supplier), 0);
+}
+
+#[test]
+fn budget_expired_after_approval_is_not_paid() {
+    let t = setup();
+    let id = t.request("5.02.02", 5 * M, 1).unwrap();
+    t.client.review_expense(&id, &true, &10, &s(&t.env, ""));
+    t.env.ledger().set_timestamp(YEAR_END + 1);
+    assert_eq!(t.client.try_execute_expense(&t.muni, &id), Err(Ok(Error::BudgetExpired)));
+}
+
+#[test]
+fn closed_budget_blocks_pending_payments() {
+    let t = setup();
+    let id = t.request("5.02.02", 5 * M, 1).unwrap();
+    t.client.review_expense(&id, &true, &10, &s(&t.env, ""));
+    // Lo reservado por el pago aprobado no se quema: solo lo que nadie usó.
+    assert_eq!(t.client.close_budget(&t.budget_id), 95 * M);
+    assert_eq!(t.client.try_execute_expense(&t.muni, &id), Err(Ok(Error::BudgetNotApproved)));
+    assert_eq!(t.request("5.02.02", M, 2), Err(Error::BudgetNotApproved));
+}
+
+#[test]
+fn zero_or_negative_amounts_are_rejected() {
+    let t = setup();
+    assert_eq!(t.request("5.02.02", 0, 1), Err(Error::InvalidAmount));
+    assert_eq!(t.request("5.02.02", -M, 2), Err(Error::InvalidAmount));
+}
