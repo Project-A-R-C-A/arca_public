@@ -246,7 +246,7 @@ export function isExecutor(slug: string): slug is ExecutorSlug {
 
 function signer(envName: string): Keypair {
   const secret = process.env[envName];
-  if (!secret) throw new Error(`Falta la variable ${envName}. Corré scripts/deploy-testnet.sh.`);
+  if (!secret) throw new Error(`Falta la variable ${envName}. Hay que correr scripts/deploy-testnet.sh.`);
   return Keypair.fromSecret(secret);
 }
 
@@ -347,7 +347,7 @@ export async function depositToTreasury(amount: number) {
 export async function createSupplierAccount(): Promise<string> {
   const kp = Keypair.random();
   const fund = await fetch(`https://friendbot.stellar.org?addr=${kp.publicKey()}`);
-  if (!fund.ok) throw new ContractError("Friendbot no pudo fondear la cuenta de prueba. Probá de nuevo.");
+  if (!fund.ok) throw new ContractError("Friendbot no pudo fondear la cuenta de prueba. Intente de nuevo.");
   try {
     const source = await server.getAccount(kp.publicKey());
     const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: dep.networkPassphrase })

@@ -115,9 +115,9 @@ export default function Home() {
           </div>
         </Card>
         <Card>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand">2 · Intentá pagar</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">2 · Intente un pago</p>
           <p className="mb-4 mt-1 text-sm text-muted">
-            Sos la municipalidad. Elegí un pago: cada intento va de verdad al contrato en Stellar Testnet.
+            Aquí usted es la municipalidad. Elija un pago: cada intento va de verdad al contrato en Stellar Testnet.
           </p>
           <DemoPanel />
         </Card>
