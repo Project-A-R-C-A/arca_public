@@ -45,16 +45,21 @@ async function FundRules() {
 /** Lo que cualquier persona puede comprobar sin pedirle nada a la institución. */
 async function PublicTrail() {
   const s = await liveChainState();
+  // Solo los pagos del fondo de la demo, para que cuadren con sus partidas.
+  const b = demoBudget(s);
+  const mine = s.expenses.filter((x) => x.budgetId === b?.id);
   const paid = s.events
     .filter((e) => e.kind === "expense_executed")
+    .map((e) => ({ e, x: mine.find((x) => String(x.id) === e.ref) }))
+    .filter(({ x }) => x)
     .toReversed()
-    .slice(0, 6)
-    .map((e) => ({ e, x: s.expenses.find((x) => String(x.id) === e.ref) }));
-  const total = s.expenses.reduce((a, e) => a + paidAmount(e), 0);
+    .slice(0, 6);
+  const total = mine.reduce((a, e) => a + paidAmount(e), 0);
+  const count = mine.filter((e) => paidAmount(e) > 0).length;
   return (
     <div>
       <p className="text-sm text-muted">
-        {crcShort(total)} pagados en {s.expenses.filter((e) => paidAmount(e) > 0).length} pagos. Cada uno tiene su transacción.
+        {crcShort(total)} pagados de este fondo en {count} {count === 1 ? "pago" : "pagos"}. Cada uno tiene su transacción.
       </p>
       <ul className="mt-3 divide-y divide-line text-sm">
         {paid.map(({ e, x }) => (
