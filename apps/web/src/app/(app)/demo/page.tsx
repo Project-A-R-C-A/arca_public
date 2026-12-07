@@ -80,12 +80,13 @@ async function PublicTrail() {
   );
 }
 
+// Igual que el primer sprint del scope of work de Instawards.
 const NEXT = [
-  "Revisión de riesgo con IA antes de aprobar",
-  "Retención del 10 % hasta el acta de recepción",
-  "Paneles por rol: financiador, institución, órgano de control y proveedor",
-  "Reportes por partida y proveedor con descarga",
-  "Firma con la wallet de cada institución",
+  "Firma desde la wallet de cada persona, sin llaves en el servidor",
+  "Pagos grandes con dos firmas, la del financiador y la de quien revisa",
+  "Historial permanente: el indexador guarda cada pago en una base de datos",
+  "Puntaje de riesgo con precios de referencia de SICOP",
+  "Revisión de seguridad del contrato antes de pasar a la red principal",
 ];
 
 export default function Home() {
@@ -138,7 +139,7 @@ export default function Home() {
       </section>
 
       <section className="max-w-3xl text-sm text-muted">
-        <p className="font-medium text-ink">Lo que sigue en los sprints</p>
+        <p className="font-medium text-ink">Lo que sigue en el primer sprint</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           {NEXT.map((n) => <li key={n}>{n}</li>)}
         </ul>
