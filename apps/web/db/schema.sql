@@ -34,7 +34,7 @@ create table if not exists indexer_state (
 
 -- Cada solicitud con su revisión, su pago (90 %) y su acta de recepción (montos en colones).
 drop view if exists v_expenses;
-create view v_expenses as
+create view v_expenses with (security_invoker = true) as
 select
   r.contract_id,
   r.ref::bigint                                   as expense_id,
@@ -63,7 +63,7 @@ where r.kind = 'expense_requested';
 
 -- Cuánto recibió cada proveedor: pagos del 90 % más retenciones liberadas por acta.
 drop view if exists v_supplier_totals;
-create view v_supplier_totals as
+create view v_supplier_totals with (security_invoker = true) as
 select
   contract_id,
   coalesce(party, data->>'supplier')               as supplier,
@@ -76,7 +76,7 @@ group by contract_id, coalesce(party, data->>'supplier');
 
 -- Historia de cada presupuesto (creación, aprobación, modificaciones, cierre).
 drop view if exists v_budget_history;
-create view v_budget_history as
+create view v_budget_history with (security_invoker = true) as
 select contract_id, ref::bigint as budget_id, kind, closed_at, tx_hash, party, data
 from chain_events
 where kind like 'budget\_%'
@@ -84,7 +84,7 @@ order by contract_id, budget_id, ledger;
 
 -- Actores tal como los registró el contrato, con su estado actual.
 drop view if exists v_actors;
-create view v_actors as
+create view v_actors with (security_invoker = true) as
 select distinct on (r.contract_id, r.ref)
   r.contract_id,
   r.ref                                            as address,
@@ -98,3 +98,10 @@ select distinct on (r.contract_id, r.ref)
 from chain_events r
 where r.kind = 'actor_registered'
 order by r.contract_id, r.ref, r.ledger desc;
+
+-- ───────────── Acceso ─────────────
+-- Solo el servidor de Arca entra, directo por Postgres. La API pública de Supabase
+-- (llaves anon y publishable) no puede leer ni escribir nada.
+alter table chain_events enable row level security;
+alter table indexer_state enable row level security;
+revoke all on chain_events, indexer_state, v_expenses, v_supplier_totals, v_budget_history, v_actors from anon, authenticated;
