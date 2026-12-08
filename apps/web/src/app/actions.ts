@@ -416,3 +416,31 @@ export async function revokeActor(_prev: ActionState, form: FormData): Promise<A
     return fail(err);
   }
 }
+
+export async function extendBudgetTtl(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
+  const id = Number(form.get("budgetId"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "ID de presupuesto inválido." };
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "extend_budget_ttl", [sv.u64(id)]);
+    updateTag("chain");
+    return { ok: true, message: `Vigencia (TTL) del presupuesto #${id} extendida.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function extendExpenseTtl(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
+  const id = Number(form.get("expenseId"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "ID de gasto inválido." };
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "extend_expense_ttl", [sv.u64(id)]);
+    updateTag("chain");
+    return { ok: true, message: `Vigencia (TTL) del gasto #${id} extendida.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
