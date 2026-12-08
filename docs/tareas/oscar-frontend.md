@@ -1,4 +1,4 @@
-# Frontend de Arca: guía para Oscar
+# Frontend de Arca: guía para Oscar Wu
 
 > Para tu IA: leé primero [AGENTS.md](../../AGENTS.md) y esta guía completa. Las reglas de la sección "Lo que no queremos" son obligatorias, no sugerencias.
 

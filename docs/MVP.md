@@ -29,9 +29,9 @@ La portada `/` es la landing; sus botones "Entrar a la demo" y el menú de la ap
 | **Contrato Soroban** (`contracts/aerarium`) | Identidad y roles, presupuestos con partidas, modificaciones, cierre con quema, cancelación de gastos, traspaso de admin, TTL, solicitud → revisión → pago con un activo de Stellar, eventos | Josué Valles | ✅ Escrito, 34 tests pasan |
 | **Despliegue Testnet** | Colón de prueba (SAC), contrato, cuentas demo y datos (`scripts/deploy-testnet.sh`) | Josué Valles | ✅ [Contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR) |
 | **Riesgo** | Reglas base en TypeScript dentro de la web + servicio de referencia `services/risk-engine/server.mjs` (`POST /score`) con tests | Oscar Wu | ✅ Reglas y servicio HTTP |
-| **Web** (`apps/web`) | Fiscalizador (gastos, presupuestos, actores), Financiador, Ejecutor (muni y ONG), Proveedor, Explorador público, Auth.js (`/login`, `/signup`) e i18n ES/EN. Firma el servidor con cuentas de Testnet tras validar sesión | Oscar (diseño) + Josué Valles | ✅ Funciona con Auth.js, falta Freighter |
+| **Web** (`apps/web`) | Fiscalizador (gastos, presupuestos, actores), Financiador, Ejecutor (muni y ONG), Proveedor, Explorador público, Auth.js (`/login`, `/signup`) e i18n ES/EN. Firma el servidor con cuentas de Testnet tras validar sesión | Oscar Wu (diseño) + Josué Valles | ✅ Funciona con Auth.js, falta Freighter |
 | **Eventos e indexador** | La web lee los eventos por RPC y los copia a Postgres con vistas SQL para reportes y para la IA. Sin base, sigue leyendo del RPC | Josué Valles | ✅ |
-| **Landing y marca** | Portada con video demo de 30s, flujo de pago, problema, solución, clientes y enlace a la demo | Oscar | ✅ Publicada |
+| **Landing y marca** | Portada con video demo de 30s, flujo de pago, problema, solución, clientes y enlace a la demo | Oscar Wu | ✅ Publicada |
 
 ## Decisiones para llegar a tiempo
 

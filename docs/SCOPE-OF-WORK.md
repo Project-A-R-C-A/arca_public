@@ -14,8 +14,7 @@
 | Persona | Rol |
 |---|---|
 | Josué Valles | Producto, negocio y desarrollo técnico: blockchain, validación, mercado, scope of work, pitch |
-| Oscar Wu | Desarrollo: IA y backend |
-| Oscar | Producto y diseño: full stack e interfaces |
+| Oscar Wu | Producto, diseño e inteligencia artificial: full stack, interfaces, IA y backend |
 
 ## 03 · Elegibilidad (por confirmar)
 
@@ -55,8 +54,7 @@ Cálculo: **188 horas a USD 25 = USD 4.700**, más **USD 300 de infraestructura*
 
 | Persona | Horas | USD |
 |---|---|---|
-| Oscar (web y diseño) | 50 | 1.250 |
-| Oscar Wu (IA) | 48 | 1.200 |
+| Oscar Wu (web, diseño e IA) | 98 | 2.450 |
 | Josué Valles (contratos, integración, piloto y producto) | 90 | 2.250 |
 | Infraestructura | — | 300 |
 | **Total** | **188** | **5.000** |

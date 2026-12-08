@@ -31,4 +31,4 @@ Antes de aprobar o pagar, simular `execute_expense` y mostrar: "si se pagara aho
 
 - **El servidor MCP:** en soroban-pulse está vacío.
 - **El decodificador XDR y el debugger:** son para desarrolladores. Nuestros usuarios son municipalidades, ONG y la Contraloría, y el explorador ya cuenta la historia.
-- **Stellar Wallets Kit y Cavos:** firmamos desde el servidor, y la conexión de wallets ya está asignada a Oscar.
+- **Stellar Wallets Kit y Cavos:** firmamos desde el servidor, y la conexión de wallets ya está asignada a Oscar Wu.

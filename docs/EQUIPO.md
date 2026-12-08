@@ -4,7 +4,7 @@
 
 Hay dos frentes en paralelo:
 
-- **MVP**: Josué Valles, Oscar Wu y Oscar.
+- **MVP**: Josué Valles y Oscar Wu.
 - **Aplicación a Instawards y pitch**: Josué Valles.
 
 ## Josué Valles: producto y aplicación
@@ -23,7 +23,13 @@ Es dueño de todo lo que se entrega aparte del código.
   - Confirmar que nadie del equipo tiene un Instaward activo ni otro proyecto financiado por SCF en ejecución.
   - Confirmar que todo el equipo es costarricense.
 
-## Oscar Wu: inteligencia artificial
+## Oscar Wu: diseño, full stack e inteligencia artificial
+
+- [ ] **Identidad**: nombre definitivo: **Arca** ✅. Faltan logo y paleta.
+- [ ] **Landing**: problema, solución, para quién es y enlace a la demo.
+- [x] ~~Web app con 4 vistas~~: ya funciona contra Testnet (fiscalizador, ejecutor, proveedor, explorador). Falta pulir el diseño.
+- [ ] **Pulir las pantallas** con la identidad nueva.
+- [ ] **Stellar Wallets Kit** (Freighter) en el fiscalizador, en pareja con Josué Valles.
 
 **Pregunta que tiene que responder:** ¿qué partes del flujo mejora la IA, con qué datos, y cuáles caben en un sprint de 30 días? La respuesta va a la sección de IA del scope of work.
 
@@ -38,14 +44,6 @@ Es dueño de todo lo que se entrega aparte del código.
 - [ ] **Datos**: conseguir el dataset abierto de SICOP o los datos abiertos de compras públicas y preparar un histórico de ejemplo para la demo.
 - [ ] **Referencias reales** de SICOP para las reglas base que ya corren en la web (`apps/web/src/lib/risk.ts`).
 - [ ] **Servicio `services/risk-engine`** (si da tiempo; si no, va al sprint): `POST /score` según su README, con explicación generada por un LLM.
-
-## Oscar: diseño y full stack
-
-- [ ] **Identidad**: nombre definitivo: **Arca** ✅. Faltan logo y paleta.
-- [ ] **Landing**: problema, solución, para quién es y enlace a la demo.
-- [x] ~~Web app con 4 vistas~~: ya funciona contra Testnet (fiscalizador, ejecutor, proveedor, explorador). Falta pulir el diseño.
-- [ ] **Pulir las pantallas** con la identidad nueva.
-- [ ] **Stellar Wallets Kit** (Freighter) en el fiscalizador, en pareja con Josué Valles.
 
 ## Calendario
 

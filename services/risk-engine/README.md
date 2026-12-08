@@ -58,4 +58,4 @@ Respuesta:
 
 ## Tareas
 
-Ver [docs/tareas/oscar-wu-ia.md](../../docs/tareas/oscar-wu-ia.md).
+Ver [docs/tareas/oscar.md](../../docs/tareas/oscar.md).

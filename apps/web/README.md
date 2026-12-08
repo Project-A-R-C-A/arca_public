@@ -35,7 +35,7 @@ El menú muestra solo la demo (`/`) y el explorador. Las demás rutas siguen fun
 | `src/lib/events.ts`, `src/lib/indexer.ts`, `src/lib/db.ts` | Eventos del RPC y su copia en Postgres |
 | `src/app/actions.ts` | Server actions de todas las funciones del contrato |
 | `src/components/admin-forms.tsx` | Formularios del fiscalizador y del financiador |
-| `src/components/ui.tsx` | Componentes de interfaz (provisionales, Oscar los rediseña) |
+| `src/components/ui.tsx` | Componentes de interfaz (provisionales, Oscar Wu los rediseña) |
 | `src/components/action-forms.tsx` | Formularios con `useActionState` |
 
 Antes de escribir código de Next, leé [AGENTS.md](AGENTS.md): esta versión cambia APIs.
