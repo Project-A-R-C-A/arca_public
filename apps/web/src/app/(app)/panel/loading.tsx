@@ -1,7 +1,7 @@
 /** Esqueleto del panel: misma forma que la pantalla real, con brillo. */
 export default function Loading() {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4" role="status" aria-label="Cargando">
+    <div className="mx-auto flex max-w-6xl flex-col gap-4" role="status" aria-label="Loading">
       <div className="grid gap-2">
         <span className="esq h-3 w-40" />
         <span className="esq h-8 w-56" />

@@ -11,7 +11,7 @@ export function crc(v: number): string {
 /** ₡25M · ₡4,5M · ₡850 000 */
 export function crcShort(v: number): string {
   if (Math.abs(v) >= 1_000_000) {
-    return `₡${(v / 1_000_000).toLocaleString("es-CR", { maximumFractionDigits: 1 })}M`;
+    return `₡${(v / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 1 })}M`;
   }
   return crc(v);
 }
@@ -21,7 +21,7 @@ export function pct(part: number, total: number): number {
 }
 
 export function fmtDate(ms: number | string): string {
-  return new Date(ms).toLocaleString("es-CR", {
+  return new Date(ms).toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "America/Costa_Rica",
@@ -45,58 +45,58 @@ export const addrUrl = (a: string) =>
   `${EXPLORER}/${a.startsWith("C") ? "contract" : "account"}/${a}`;
 
 export const STATUS_LABEL: Record<string, string> = {
-  Requested: "Pendiente",
-  Approved: "Aprobado",
-  Rejected: "Rechazado",
-  Executed: "Pagado 90 %",
-  Delivered: "Entregado",
-  Withheld: "Retención denegada",
-  Draft: "Borrador",
-  Closed: "Cerrado",
+  Requested: "Pending",
+  Approved: "Approved",
+  Rejected: "Rejected",
+  Executed: "Paid 90%",
+  Delivered: "Delivered",
+  Withheld: "Retention denied",
+  Draft: "Draft",
+  Closed: "Closed",
 };
 
 export const EVENT_LABEL: Record<string, string> = {
-  actor_registered: "Actor registrado",
-  actor_revoked: "Actor inhabilitado",
-  budget_created: "Presupuesto creado",
-  budget_approved: "Presupuesto aprobado",
-  budget_modified: "Modificación presupuestaria",
-  budget_closed: "Presupuesto cerrado",
-  expense_requested: "Reglas validadas por el contrato",
-  expense_reviewed: "Autorización",
-  expense_executed: "Pago ejecutado",
-  delivery_confirmed: "Acta de recepción",
-  retention_withheld: "Retención denegada",
+  actor_registered: "Actor registered",
+  actor_revoked: "Actor disabled",
+  budget_created: "Budget created",
+  budget_approved: "Budget approved",
+  budget_modified: "Budget modified",
+  budget_closed: "Budget closed",
+  expense_requested: "Rules validated by the contract",
+  expense_reviewed: "Authorization",
+  expense_executed: "Payment executed",
+  delivery_confirmed: "Delivery receipt",
+  retention_withheld: "Retention denied",
 };
 
-/** Mensajes en español para los errores del contrato (ver contracts/aerarium/src/lib.rs). */
+/** Error messages (English) for the contract errors del contrato (ver contracts/aerarium/src/lib.rs). */
 export const CONTRACT_ERRORS: Record<number, string> = {
-  1: "La institución no es dueña de este presupuesto.",
-  2: "El actor ya está registrado.",
-  3: "El actor (por ejemplo, el proveedor) no está registrado en el protocolo.",
-  4: "El actor no tiene el rol requerido.",
-  5: "El actor está inhabilitado.",
-  6: "Monto inválido.",
-  7: "El presupuesto no existe.",
-  8: "El presupuesto ya no está en borrador.",
-  9: "El presupuesto no está aprobado.",
-  10: "El presupuesto venció: su período fiscal terminó.",
-  11: "Las partidas suman más que el total.",
-  12: "La partida no existe en este presupuesto.",
-  13: "Partida duplicada.",
-  14: "Presupuesto insuficiente en la partida.",
-  15: "Este documento (factura o acta) ya se usó en otro gasto.",
-  16: "El gasto no existe.",
-  17: "El gasto no está en el estado correcto para esta acción.",
-  18: "El puntaje de riesgo debe estar entre 0 y 100.",
-  19: "Un gasto de riesgo alto solo se aprueba con una justificación escrita.",
-  20: "La fecha de vencimiento ya pasó.",
-  21: "Para no liberar la retención hay que escribir el motivo.",
+  1: "The institution does not own this budget.",
+  2: "The actor is already registered.",
+  3: "The actor (for example, the supplier) is not registered in the protocol.",
+  4: "The actor does not have the required role.",
+  5: "The actor is disabled.",
+  6: "Invalid amount.",
+  7: "The budget does not exist.",
+  8: "The budget is no longer a draft.",
+  9: "The budget is not approved.",
+  10: "The budget expired: its fiscal period ended.",
+  11: "The budget lines add up to more than the total.",
+  12: "The budget line does not exist in this budget.",
+  13: "Duplicate budget line.",
+  14: "Insufficient budget in the line.",
+  15: "This document (invoice or receipt) was already used for another expense.",
+  16: "The expense does not exist.",
+  17: "The expense is not in the right state for this action.",
+  18: "The risk score must be between 0 and 100.",
+  19: "A high-risk expense can only be approved with a written justification.",
+  20: "The due date has already passed.",
+  21: "To deny the retention release you must write the reason.",
 };
 
 /** Estado simple para el público: pendiente, rechazado o pagado (los detalles de retención quedan para los sprints). */
 export function publicStatus(status: string): { label: string; className: string } {
-  if (status === "Requested" || status === "Approved") return { label: "Pendiente", className: "bg-amber-50 text-amber-800" };
-  if (status === "Rejected") return { label: "Rechazado", className: "bg-rose-50 text-rose-800" };
-  return { label: "Pagado", className: "bg-emerald-50 text-emerald-800" };
+  if (status === "Requested" || status === "Approved") return { label: "Pending", className: "bg-amber-50 text-amber-800" };
+  if (status === "Rejected") return { label: "Rejected", className: "bg-rose-50 text-rose-800" };
+  return { label: "Paid", className: "bg-emerald-50 text-emerald-800" };
 }
