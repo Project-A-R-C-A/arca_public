@@ -28,7 +28,7 @@ jobs:
         run: cargo build --locked --release --target wasm32v1-none -p aerarium
 
   web:
-    name: Web (tipos y build)
+    name: Web (tests, tipos y build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -44,6 +44,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Tests
+        run: pnpm test
       - name: Tipos
         run: pnpm exec next typegen && pnpm typecheck
       - name: Build
