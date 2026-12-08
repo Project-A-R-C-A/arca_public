@@ -6,11 +6,13 @@ La demo muestra **una sola funcionalidad**: cómo la blockchain resuelve el prob
 
 Las páginas por rol (financiador, fiscalizador, institución, proveedor), la revisión con IA, la retención por acta, los reportes y la verificación de facturas siguen en el código, pero salen del menú: son los siguientes sprints.
 
-## Historia de la demo (3 minutos), todo en la portada `/`
+## Historia de la demo (3 minutos), todo en `/demo`
+
+La portada `/` es la landing; sus botones "Entrar a la demo" y el menú de la app ("Probar un pago") llevan a `/demo`.
 
 1. **El problema** (30 s): el control llega después. El desvío se descubre en la liquidación, cuando el dinero ya no está.
 2. **Las reglas del fondo** (30 s): "Infraestructura vial 2026", ₡100M, dos partidas con su saldo, proveedores autorizados y fecha de vencimiento, leídos en vivo del contrato. Enlace al contrato en stellar.expert.
-3. **Intentá pagar** (90 s), cada intento va de verdad al contrato en Testnet:
+3. **Intento de pago** (90 s), cada intento va de verdad al contrato en Testnet:
    - Proveedor no autorizado → rechazado por el contrato.
    - Más que el saldo de la partida → rechazado.
    - Una partida que el presupuesto no tiene → rechazado.

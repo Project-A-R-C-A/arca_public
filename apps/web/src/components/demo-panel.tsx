@@ -7,7 +7,7 @@ import { attemptPayment, type DemoResult, type Scenario } from "@/app/demo-actio
 import { addrUrl, crcShort, txUrl } from "@/lib/format";
 
 const OPTIONS: { id: Scenario; title: string; detail: string }[] = [
-  { id: "valid", title: "Pago correcto", detail: "₡2M a un proveedor autorizado, en su partida, con factura nueva" },
+  { id: "valid", title: "Pago correcto", detail: "₡2M a un proveedor autorizado, en su partida y con factura nueva. Recibe ₡1,8M ahora; el 10 % queda retenido hasta la entrega" },
   { id: "unknown_supplier", title: "Proveedor no autorizado", detail: "Mandar el dinero a una cuenta que nadie registró" },
   { id: "over_budget", title: "Más de lo asignado", detail: "Pedir más que el saldo de la partida" },
   { id: "wrong_line", title: "Otra partida", detail: "Gastar en algo que el presupuesto no incluye" },
@@ -79,10 +79,11 @@ export function DemoPanel() {
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Pagado · gasto #{result.expenseId}</p>
             <p className="mt-1 font-medium text-emerald-950">
               {crcShort(result.paid)} llegaron directo a {result.supplier}
+              {result.paid < result.amount && <span className="font-normal"> (de {crcShort(result.amount)} aprobados)</span>}
             </p>
             <p className="text-sm text-emerald-900">
               El dinero no pasó por la cuenta de la institución.{" "}
-              {result.paid < result.amount && `El contrato retiene ${crcShort(result.amount - result.paid)} hasta que se reciba la obra.`}
+              {result.paid < result.amount && `El contrato retiene el 10 % (${crcShort(result.amount - result.paid)}) hasta que se reciba la obra.`}
             </p>
             <div className="mt-3 grid gap-2 rounded-lg bg-white/70 p-3 text-sm ring-1 ring-emerald-200 sm:grid-cols-2">
               <div>

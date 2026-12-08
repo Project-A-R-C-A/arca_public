@@ -1,59 +1,181 @@
-# Arca
+# 🛡️ Arca
 
-> El código todavía usa el nombre anterior, `aerarium` (crate del contrato, wasm y variables).
+> Programmable budgets on Stellar. Public and cooperation money can only be paid to authorized suppliers, from the right budget line and within its deadline. **The contract checks every payment before it happens.**
 
-**Presupuestos programables sobre Stellar.** El dinero de un fondo público o de cooperación solo puede pagarse a proveedores autorizados, contra la partida correcta y dentro del plazo. Una IA marca lo que hay que revisar y cualquier persona puede verificar cada pago en la cadena.
+[![CI](https://github.com/Project-A-R-C-A/arca_public/actions/workflows/ci.yml/badge.svg)](https://github.com/Project-A-R-C-A/arca_public/actions/workflows/ci.yml)
+[![Stellar](https://img.shields.io/badge/Stellar-Soroban-black)](https://developers.stellar.org/docs/build/smart-contracts/overview)
+[![Rust](https://img.shields.io/badge/Rust-soroban--sdk%2026-orange)](https://www.rust-lang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Proyecto para la **Pura Vida Hackathon 2026** (Oppia Labs × Stellar × BAF).
+Built for the **Pura Vida Hackathon 2026** (Oppia Labs × Stellar × BAF).
 
-- **Contrato en Testnet:** [`CB432CI5…D66U`](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR)
-- [La idea, el problema y los clientes](docs/IDEA.md)
-- [MVP de la hackathon](docs/MVP.md)
-- [Reparto del equipo](docs/EQUIPO.md) y [tareas por persona](docs/tareas/)
-- [Infraestructura y stack](docs/INFRAESTRUCTURA.md)
-- [Scope of work para Instawards (borrador)](docs/SCOPE-OF-WORK.md)
-- [Cómo contribuir](docs/CONTRIBUTING.md) · [Contexto para IAs](AGENTS.md)
+---
 
-## Estructura
+## 🎯 Overview
+
+When a fund, a cooperation agency or a foundation gives money for a specific purpose, it stops seeing it once it is transferred. It learns how it was spent months later, from a report, and audits only check samples after the money is gone.
+
+Arca puts the budget in a Soroban smart contract:
+
+- **Funders** create a budget split into lines and approve it
+- **Institutions** request payments to suppliers against a line
+- **Reviewers** approve or reject each request, helped by a risk score
+- **The contract** pays the supplier directly with a Stellar asset, only if every rule passes
+- **Anyone** can follow each payment on a public explorer and on stellar.expert
+
+The contract rejects payments to unauthorized suppliers, over the line balance, after the deadline or with an invoice that was already used.
+
+**Testnet contract:** [`CBG2TVSV…VDGR`](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR)
+
+---
+
+## 🔄 How a payment works
 
 ```
-contracts/aerarium/      Contrato Soroban (Rust): identidad, presupuestos, gastos y pagos
-apps/web/                Web Next.js: fiscalizador, ejecutor (muni y ONG), proveedor y explorador público
-services/risk-engine/    Contrato de API del motor de riesgo con IA
-scripts/                 Despliegue en Testnet y datos de demo
-deployments/             IDs públicos del despliegue actual
-docs/                    Idea, MVP, equipo, tareas, infraestructura y scope of work
+1. Request          2. Contract check          3. Approval             4. Payment
+supplier, line,  →  balance, supplier,     →  risk score and       →  straight to
+amount              invoice, deadline         reviewer signature      the supplier
 ```
 
-## Contrato
+Contract flow: `register_actor` → `create_budget` → `approve_budget` → `request_expense` → `review_expense` → `execute_expense` → `confirm_delivery` → `close_budget`.
 
-Necesitás Rust, el target `wasm32v1-none` y el [Stellar CLI](https://developers.stellar.org/docs/tools/cli).
+---
+
+## 🛠️ Tech Stack
+
+### Smart contract
+
+- **Language**: Rust
+- **SDK**: soroban-sdk 26
+- **Network**: Stellar Testnet
+- **Tests**: 27 unit tests with the Soroban test utilities
+
+### Web
+
+- **Framework**: Next.js 16 with App Router, React 19
+- **Language**: TypeScript
+- **Styling**: TailwindCSS 4, Motion
+- **Stellar**: `@stellar/stellar-sdk` 17 against Stellar RPC
+- **Database**: PostgreSQL, optional, for the event indexer
+
+### Risk score
+
+- Explainable base rules in TypeScript today (`apps/web/src/lib/risk.ts`)
+- An AI risk engine can plug in through `RISK_ENGINE_URL`; the web falls back to the base rules if it fails
+
+### Tooling
+
+- **CI**: GitHub Actions runs the contract tests, the wasm build, type checks and the web build on every PR
+- **Package managers**: Cargo and pnpm
+- **CLI**: [Stellar CLI](https://developers.stellar.org/docs/tools/cli)
+
+---
+
+## 📁 Project Structure
+
+```
+arca/
+├── contracts/aerarium/      # Soroban contract: actors, budgets, expenses and payments
+├── apps/web/                # Next.js app for every role and the public explorer
+├── services/risk-engine/    # API contract for the AI risk engine
+├── scripts/                 # Testnet deployment and demo data
+├── deployments/             # Public IDs of the current deployment
+└── docs/                    # Idea, MVP, team, tasks and infrastructure
+```
+
+The code still uses the project's former name, `aerarium`, for the contract crate, the wasm and some variables.
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- **Rust** with the `wasm32v1-none` target
+- **Stellar CLI**
+- **Node.js** 22 and **pnpm** 10
+- **Docker**, only if you want a local Postgres for the indexer
+
+### Contract
 
 ```bash
-cargo test                # 19 tests: ciclo completo y cada validación
-stellar contract build    # genera target/wasm32v1-none/release/aerarium.wasm
+cargo test                # run the contract tests
+stellar contract build    # builds target/wasm32v1-none/release/aerarium.wasm
 ```
 
-Flujo: `register_actor` → `create_budget` → `approve_budget` → `request_expense` → `review_expense` (con puntaje de riesgo) → `execute_expense` (paga con un activo de Stellar) → `close_budget`.
-
-## Web
+### Web
 
 ```bash
 cd apps/web
 pnpm install
-pnpm dev                  # necesita .env.local (ver docs/INFRAESTRUCTURA.md)
+pnpm dev
 ```
 
-Recorrido de la demo: `/ejecutor/muni` (pedir un pago) → `/fiscalizador` (aprobar con el puntaje de riesgo) → `/ejecutor/muni` (pagar) → `/explorar/1` (línea de tiempo con cada transacción).
-
-## Despliegue en Testnet
+The web needs `apps/web/.env.local`. The deploy script writes it for you:
 
 ```bash
-./scripts/deploy-testnet.sh   # crea cuentas, activo CRC, contrato y datos de demo; escribe apps/web/.env.local
+./scripts/deploy-testnet.sh
 ```
 
-Cada corrida crea un contrato **nuevo**. Avisá al equipo antes de correrlo.
+It creates the accounts, a test CRC asset, a **new** contract and demo data. Tell the team before running it.
 
-## Licencia
+### Environment variables
 
-MIT
+| Variable | Purpose |
+|---|---|
+| `CONTRALORIA_SECRET` | Testnet key of the reviewer, the contract admin |
+| `MUNI_SECRET` / `ONG_SECRET` | Testnet keys of the two institutions |
+| `AUTORIDAD_SECRET` / `COOPERACION_SECRET` | Testnet keys of the two funders |
+| `EMISOR_SECRET` | Issuer of the test CRC asset |
+| `DATABASE_URL` | Optional. Postgres for the indexer; empty means events are read from RPC |
+| `CRON_SECRET` | Optional. Protects `GET /api/indexer` |
+| `RISK_ENGINE_URL` | Optional. AI risk engine; empty means base rules |
+
+These are demo keys for Testnet only. Signing from each user's own wallet is on the roadmap.
+
+---
+
+## 📱 Web routes
+
+- `/` - Landing page
+- `/demo` - One-feature demo: the check before payment
+- `/panel` - Overview
+- `/financiador/[slug]` - Funder: create and approve budgets
+- `/ejecutor/[slug]` - Institution: request and execute payments
+- `/fiscalizador` - Reviewer: approve or reject with the risk score
+- `/proveedor` - Suppliers and the payments they received
+- `/explorar` - Public explorer, with each fund's timeline
+- `/verificar` - Check an invoice against the hash saved with the payment
+- `/reportes` - Reports and CSV export
+- `/api/indexer` - Copies contract events to Postgres, for a cron job
+
+---
+
+## 🗺️ Roadmap
+
+- Multi-signature approvals checked by the contract
+- Wallet signing for every role through Stellar Wallets Kit
+- A scheduled job that extends the TTL of on-chain records
+- Indexer running in production against a permanent database
+- Risk score built on SICOP public procurement data, with a plain-language explanation
+- Internal security review with Scout and fuzz tests
+
+---
+
+## 📖 Documentation
+
+- [The idea, the problem and the clients](docs/IDEA.md)
+- [Hackathon MVP](docs/MVP.md)
+- [Infrastructure and stack](docs/INFRAESTRUCTURA.md)
+- [Team](docs/EQUIPO.md) and [tasks](docs/tareas/)
+- [Contributing](docs/CONTRIBUTING.md)
+- [Context for AI agents](AGENTS.md)
+
+Internal docs are written in Spanish.
+
+---
+
+## 📄 License
+
+[MIT](LICENSE)

@@ -24,7 +24,7 @@ export function VerifyForm() {
   return (
     <div className="space-y-4">
       <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-white px-6 py-10 text-center hover:border-brand">
-        <span className="font-medium text-ink">Elegí la factura o el acta (PDF o imagen)</span>
+        <span className="font-medium text-ink">Elija la factura o el acta (PDF o imagen)</span>
         <span className="mt-1 text-sm text-muted">El archivo no se sube: solo calculamos su huella SHA-256 y la buscamos en Stellar.</span>
         <input type="file" accept=".pdf,image/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
       </label>

@@ -217,7 +217,7 @@ export default function Home() {
           </p>
           <div className="rise mt-10 flex flex-wrap items-center justify-center gap-4" style={{ "--i": 18 } as CSSProperties}>
             <HaloButton href="#contacto" pilot>Quiero un piloto</HaloButton>
-            <Link href="/panel" className="c-btn inline-flex items-center gap-2 border border-white/20 px-6 py-3.5 font-semibold text-white/90 transition hover:border-white/50 hover:text-white">
+            <Link href="/demo" className="c-btn inline-flex items-center gap-2 border border-white/20 px-6 py-3.5 font-semibold text-white/90 transition hover:border-white/50 hover:text-white">
               Entrar a la demo <Arrow />
             </Link>
           </div>
@@ -523,7 +523,7 @@ export default function Home() {
           </p>
           <div className="relative mt-10 flex flex-wrap items-center justify-center gap-4">
             <HaloButton href="#contacto" pilot light>Quiero un piloto</HaloButton>
-            <Link href="/panel" className="c-btn inline-flex items-center gap-2 border border-white/25 px-6 py-3.5 font-semibold transition hover:bg-white/10">
+            <Link href="/demo" className="c-btn inline-flex items-center gap-2 border border-white/25 px-6 py-3.5 font-semibold transition hover:bg-white/10">
               Entrar a la demo <Arrow />
             </Link>
           </div>
