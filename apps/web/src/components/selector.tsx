@@ -2,12 +2,17 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { pick } from "@/lib/i18n";
+
+import { useLocale } from "./i18n-provider";
+
 export interface Opcion { value: string; label: string; hint?: string }
 
 /** Selector propio (nunca <select> nativo, como en Vyxa). Envía su valor con un input escondido. */
 export function Selector({ name, options, value, onChange, label }: {
   name?: string; options: Opcion[]; value: string; onChange: (v: string) => void; label: string;
 }) {
+  const { locale } = useLocale();
   const [open, setOpen] = useState(false);
   const [hv, setHv] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -41,7 +46,7 @@ export function Selector({ name, options, value, onChange, label }: {
       <span id={id} className="lab">{label}</span>
       {name && <input type="hidden" name={name} value={value} />}
       <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-labelledby={id} onClick={() => setOpen(!open)} onKeyDown={tecla} className="campo flex items-center gap-2 pr-10">
-        <span className="min-w-0 flex-1 truncate">{sel?.label ?? "Elegir…"}</span>
+        <span className="min-w-0 flex-1 truncate">{sel?.label ?? pick(locale, "Elegir…", "Select…")}</span>
         <svg aria-hidden viewBox="0 0 24 24" className={`absolute right-4 size-4 text-muted transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (

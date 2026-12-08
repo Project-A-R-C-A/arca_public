@@ -1,11 +1,16 @@
 import { Suspense } from "react";
 
+import { requirePageAccess } from "@/auth";
+import { T } from "@/components/t";
 import { Card, Loading, PageHeader, StatusBadge, TxLink } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
 import { addrUrl, crcShort, fmtDate, paidAmount, shortAddr } from "@/lib/format";
+import { pick } from "@/lib/i18n";
+import { getLocale } from "@/lib/i18n-server";
 
 async function Suppliers() {
-  const s = await liveChainState();
+  await requirePageAccess("/proveedor");
+  const [s, locale] = await Promise.all([liveChainState(), getLocale()]);
   const suppliers = Object.values(s.actors).filter((a) => a.role === "Supplier");
   const paidTx = new Map(s.events.filter((e) => e.kind === "expense_executed").map((e) => [e.ref, e.txHash]));
 
@@ -19,30 +24,35 @@ async function Suppliers() {
               <div>
                 <p className="font-bold text-ink">{sup.name}</p>
                 <p className="text-xs text-muted">
-                  Céd. {sup.legalId} ·{" "}
+                  {pick(locale, "Céd.", "ID")} {sup.legalId} ·{" "}
                   <a className="font-mono hover:text-brand" href={addrUrl(sup.address)} target="_blank" rel="noreferrer">
                     {shortAddr(sup.address)}
                   </a>
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-muted">Recibido</p>
+                <p className="text-xs text-muted">{pick(locale, "Recibido", "Received")}</p>
                 <p className="font-extrabold tabular-nums text-ink">{crcShort(s.balances[sup.address] ?? 0)}</p>
               </div>
             </div>
             <ul className="mt-4 divide-y divide-line">
-              {mine.length === 0 && <li className="py-2 text-sm text-muted">Sin pagos.</li>}
+              {mine.length === 0 && (
+                <li className="py-2 text-sm text-muted">{pick(locale, "Sin pagos.", "No payments.")}</li>
+              )}
               {mine.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 text-sm">
                   <div className="min-w-0">
                     <p className="truncate text-ink">{e.description}</p>
                     <p className="text-xs text-muted">
                       {fmtDate(e.updatedAt)}
-                      {e.status === "Executed" && ` · ${crcShort(e.retained)} retenidos`}
+                      {e.status === "Executed" &&
+                        pick(locale, ` · ${crcShort(e.retained)} retenidos`, ` · ${crcShort(e.retained)} retained`)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums" title={`Solicitado ${crcShort(e.amount)}`}>{crcShort(paidAmount(e) || e.amount)}</span>
+                    <span className="tabular-nums" title={pick(locale, `Solicitado ${crcShort(e.amount)}`, `Requested ${crcShort(e.amount)}`)}>
+                      {crcShort(paidAmount(e) || e.amount)}
+                    </span>
                     <StatusBadge status={e.status} />
                     {paidTx.get(String(e.id)) && <TxLink hash={paidTx.get(String(e.id))} label="tx" />}
                   </div>
@@ -59,7 +69,7 @@ async function Suppliers() {
 export default function ProveedorPage() {
   return (
     <>
-      <PageHeader eyebrow="Proveedores" title="Pagos recibidos" />
+      <PageHeader eyebrow={<T es="Proveedores" en="Suppliers" />} title={<T es="Pagos recibidos" en="Payments received" />} />
       <Suspense fallback={<Loading cards={2} rows={3} />}>
         <Suppliers />
       </Suspense>
