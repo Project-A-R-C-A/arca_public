@@ -29,17 +29,17 @@ const I = {
 };
 
 const NAV: Section[] = [
-  { items: [{ href: "/demo", label: "Probar un pago", icon: I.demo }, { href: "/panel", label: "Panel", icon: I.panel }] },
-  { title: "Fondos", items: [{ href: "/explorar", label: "Presupuestos", icon: I.budgets }] },
+  { items: [{ href: "/demo", label: "Try a payment", icon: I.demo }, { href: "/panel", label: "Dashboard", icon: I.panel }] },
+  { title: "Funds", items: [{ href: "/explorar", label: "Budgets", icon: I.budgets }] },
   {
-    title: "Pagos",
+    title: "Payments",
     items: [
-      { href: "/fiscalizador", label: "Revisar pagos", icon: I.review },
-      { href: "/ejecutor/muni", label: "Municipalidad", icon: I.muni },
-      { href: "/ejecutor/ong", label: "ONG", icon: I.ong },
+      { href: "/fiscalizador", label: "Review payments", icon: I.review },
+      { href: "/ejecutor/muni", label: "Municipality", icon: I.muni },
+      { href: "/ejecutor/ong", label: "NGO", icon: I.ong },
     ],
   },
-  { title: "Proveedores", items: [{ href: "/proveedor", label: "Pagos recibidos", icon: I.supplier }] },
+  { title: "Suppliers", items: [{ href: "/proveedor", label: "Payments received", icon: I.supplier }] },
 ];
 const ALL = NAV.flatMap((s) => s.items);
 const TABS = ["/demo", "/panel", "/explorar"].map((h) => ALL.find((i) => i.href === h)!);
@@ -115,7 +115,7 @@ function NavLive() {
 function Title() {
   const path = usePathname();
   const item = ALL.find((i) => isOn(path, i.href));
-  const title = path.startsWith("/explorar/") ? "Presupuesto" : item?.label ?? "Arca";
+  const title = path.startsWith("/explorar/") ? "Budget" : item?.label ?? "Arca";
   return <h1 className="truncate text-xl font-extrabold tracking-[-0.02em] sm:text-[22px]">{title}</h1>;
 }
 
@@ -124,7 +124,7 @@ function Tabs() {
   const { drawer, setDrawer } = useContext(Ctx);
   const cls = "flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold";
   return (
-    <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-40 flex h-16 border-t border-edge bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+    <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-40 flex h-16 border-t border-edge bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       {TABS.map((t) => (
         <Link key={t.href} href={t.href} className={`${cls} ${isOn(path, t.href) && !drawer ? "text-accent" : "text-slate-blue"}`} onClick={() => setDrawer(false)}>
           <Ico d={t.icon} size={22} />
@@ -133,7 +133,7 @@ function Tabs() {
       ))}
       <button type="button" aria-expanded={drawer} aria-haspopup="menu" className={`${cls} ${drawer || RESTO.some((i) => isOn(path, i.href)) ? "text-accent" : "text-slate-blue"}`} onClick={() => setDrawer(!drawer)}>
         <Ico d={I.more} size={22} />
-        Más
+        More
       </button>
     </nav>
   );
@@ -156,7 +156,7 @@ function MoreSheet() {
         ))}
         <Link href="/" role="menuitem" onClick={() => setDrawer(false)} className="mt-1 flex h-12 items-center gap-3 border-t border-edge px-3.5 text-[15px] font-semibold text-slate-blue">
           <Ico d={I.home} size={20} />
-          Página de inicio
+          Home page
         </Link>
       </div>
     </div>
@@ -202,12 +202,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Image src="/img/logo-negro.png" alt="Arca" width={791} height={215} priority className={`h-9 w-auto ${collapsed ? "md:h-5" : ""}`} />
             </Link>
             <div className={`rounded-[10px] bg-mist px-3 py-2 ${collapsed ? "md:hidden" : ""}`}>
-              <b className="block text-[13px]">Versión de demostración</b>
-              <small className="text-[11.5px] text-slate-blue">Instituciones y montos ficticios</small>
+              <b className="block text-[13px]">Demo version</b>
+              <small className="text-[11.5px] text-slate-blue">Fictional institutions and amounts</small>
             </div>
           </div>
 
-          <nav aria-label="Menú principal" className={`min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 ${collapsed ? "md:px-2" : ""}`}>
+          <nav aria-label="Main menu" className={`min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 ${collapsed ? "md:px-2" : ""}`}>
             <Suspense fallback={<NavItems path={null} />}>
               <NavLive />
             </Suspense>
@@ -216,10 +216,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className={`flex items-center gap-2.5 border-t border-edge px-3 py-2.5 ${collapsed ? "md:flex-col md:px-2" : ""}`}>
             <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-sky/60 text-[12px] font-extrabold text-accent">AR</span>
             <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
-              <b className="block truncate text-[13px]">Equipo Arca</b>
+              <b className="block truncate text-[13px]">Arca team</b>
               <small className="block truncate text-[11.5px] text-slate-blue">Demo · Pura Vida Hackathon</small>
             </div>
-            <Link href="/" title="Ir a la página de inicio" aria-label="Ir a la página de inicio" className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-edge text-slate-blue hover:bg-mist hover:text-accent">
+            <Link href="/" title="Go to the home page" aria-label="Go to the home page" className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-edge text-slate-blue hover:bg-mist hover:text-accent">
               <Ico d={I.home} size={17} />
             </Link>
           </div>
@@ -231,8 +231,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={toggle}
-              aria-label="Contraer o expandir el menú"
-              title="Contraer o expandir el menú"
+              aria-label="Collapse or expand the menu"
+              title="Collapse or expand the menu"
               className="hidden size-9 place-items-center rounded-[10px] text-slate-blue hover:bg-mist hover:text-accent md:grid"
             >
               <Ico d={I.side} size={20} />

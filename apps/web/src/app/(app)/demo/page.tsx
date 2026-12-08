@@ -4,45 +4,46 @@ import { DemoPanel } from "@/components/demo-panel";
 import { Card, LineBar, Loading } from "@/components/ui";
 import { dep, liveChainState } from "@/lib/chain";
 import { demoBudget } from "@/lib/demo";
+import { en } from "@/lib/en";
 import { addrUrl, crcShort, fmtDate, paidAmount, txUrl } from "@/lib/format";
 
-/** Las reglas del fondo tal como están guardadas en el contrato ahora mismo. */
+/** The fund rules exactly as they are stored in the contract right now. */
 async function FundRules() {
   const s = await liveChainState();
   const b = demoBudget(s);
-  if (!b) return <p className="text-sm text-muted">El presupuesto de la demo no está desplegado.</p>;
+  if (!b) return <p className="text-sm text-muted">The demo budget is not deployed.</p>;
   const suppliers = Object.values(s.actors).filter((a) => a.role === "Supplier" && a.active);
   return (
     <div className="space-y-5">
       <div>
         <p className="text-xs text-muted">
-          {s.actors[b.createdBy]?.name} → {s.actors[b.institution]?.name}
+          {en(s.actors[b.createdBy]?.name)} → {en(s.actors[b.institution]?.name)}
         </p>
-        <p className="text-lg font-medium text-ink">{b.name} · {crcShort(b.total)}</p>
-        <p className="text-sm text-muted">Se puede usar hasta el {fmtDate(b.expiresAt)}</p>
+        <p className="text-lg font-medium text-ink">{en(b.name)} · {crcShort(b.total)}</p>
+        <p className="text-sm text-muted">Can be used until {new Date(b.expiresAt).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "America/Costa_Rica" })}</p>
       </div>
       <div>
-        <p className="mb-2 text-sm font-medium text-ink">En qué se puede gastar</p>
+        <p className="mb-2 text-sm font-medium text-ink">What it can be spent on</p>
         <div className="space-y-4">
           {b.lines.map((l) => <LineBar key={l.code} line={l} />)}
         </div>
       </div>
       <div>
-        <p className="mb-2 text-sm font-medium text-ink">A quién se le puede pagar</p>
+        <p className="mb-2 text-sm font-medium text-ink">Who can be paid</p>
         <ul className="flex flex-wrap gap-2 text-sm">
           {suppliers.map((a) => (
-            <li key={a.address} className="rounded-full bg-paper px-3 py-1 text-ink ring-1 ring-line">{a.name}</li>
+            <li key={a.address} className="rounded-full bg-paper px-3 py-1 text-ink ring-1 ring-line">{en(a.name)}</li>
           ))}
         </ul>
       </div>
       <a href={addrUrl(dep.contractId)} target="_blank" rel="noreferrer" className="inline-block text-sm text-brand underline">
-        Ver estas reglas en el contrato de Stellar
+        See these rules in the Stellar contract
       </a>
     </div>
   );
 }
 
-/** Lo que cualquier persona puede comprobar sin pedirle nada a la institución. */
+/** What anyone can check without asking the institution for anything. */
 async function PublicTrail() {
   const s = await liveChainState();
   // Solo los pagos del fondo de la demo, para que cuadren con sus partidas.
@@ -59,15 +60,15 @@ async function PublicTrail() {
   return (
     <div>
       <p className="text-sm text-muted">
-        {crcShort(total)} pagados de este fondo en {count} {count === 1 ? "pago" : "pagos"}. Cada uno tiene su transacción.
+        {crcShort(total)} paid from this fund in {count} {count === 1 ? "payment" : "payments"}. Each one has its own transaction.
       </p>
       <ul className="mt-3 divide-y divide-line text-sm">
         {paid.map(({ e, x }) => (
           <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
             <span>
-              <span className="text-ink">{x?.description ?? `Gasto #${e.ref}`}</span>
+              <span className="text-ink">{x?.description ? en(x.description) : `Expense #${e.ref}`}</span>
               <span className="block text-xs text-muted">
-                {s.actors[x?.supplier ?? ""]?.name} · {x?.lineCode} · {fmtDate(e.closedAt)}
+                {en(s.actors[x?.supplier ?? ""]?.name)} · {en(x?.lineCode)} · {fmtDate(e.closedAt)}
               </span>
             </span>
             <a href={txUrl(e.txHash)} target="_blank" rel="noreferrer" className="tabular-nums text-ink hover:text-brand">
@@ -80,40 +81,40 @@ async function PublicTrail() {
   );
 }
 
-// Igual que el primer sprint del scope of work de Instawards.
+// Same as the first sprint in the Instawards scope of work.
 const NEXT = [
-  "Firma desde la wallet de cada persona, sin llaves en el servidor",
-  "Pagos grandes con dos firmas, la del financiador y la de quien revisa",
-  "Historial permanente: el indexador guarda cada pago en una base de datos",
-  "Puntaje de riesgo con precios de referencia de SICOP",
-  "Revisión de seguridad del contrato antes de pasar a la red principal",
+  "Signing from each person's own wallet, no keys on the server",
+  "Large payments with two signatures: the funder and the reviewer",
+  "Permanent history: the indexer stores every payment in a database",
+  "Risk score using SICOP reference prices",
+  "Contract security review before moving to mainnet",
 ];
 
 export default function Home() {
   return (
     <div className="space-y-12">
       <section className="max-w-3xl">
-        <p className="text-sm font-semibold uppercase tracking-wider text-brand">El problema</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-brand">The problem</p>
         <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl">
-          El dinero público se controla después de gastarlo.
+          Public money is audited after it is spent.
         </h1>
         <p className="mt-4 text-lg text-muted">
-          Un fondo se transfiere con un fin, pero quién lo recibe puede gastarlo en otra cosa, pagarle a quien quiera o cobrar dos
-          veces la misma factura. El desvío aparece meses después, en la liquidación, cuando el dinero ya no está.
+          A fund is transferred for a purpose, but whoever receives it can spend it on something else, pay whoever they like, or charge
+          the same invoice twice. The diversion shows up months later, at settlement, when the money is already gone.
         </p>
         <p className="mt-4 text-lg text-ink">
-          <span className="font-semibold">Arca</span> pasa el control de después a antes. Las reglas del fondo viven en un
-          contrato de Stellar: el dinero solo sale si las cumple, va directo al proveedor y el pago queda público.
+          <span className="font-semibold">Arca</span> moves control from after to before. The fund's rules live in a
+          Stellar smart contract: money only leaves if they are met, goes straight to the supplier, and the payment becomes public.
         </p>
         <p className="mt-3 text-sm text-muted">
-          Seguir el dinero no basta: Arca impide el pago indebido antes de que ocurra. Si un pago rompe una regla, la transacción no
-          existe.
+          Tracking the money is not enough: Arca stops the improper payment before it happens. If a payment breaks a rule, the
+          transaction does not exist.
         </p>
       </section>
 
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand">1 · Las reglas del fondo</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">1 · The fund's rules</p>
           <div className="mt-3">
             <Suspense fallback={<Loading />}>
               <FundRules />
@@ -121,9 +122,9 @@ export default function Home() {
           </div>
         </Card>
         <Card>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand">2 · Intente un pago</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">2 · Try a payment</p>
           <p className="mb-4 mt-1 text-sm text-muted">
-            Aquí usted es la municipalidad. Elija un pago: cada intento va de verdad al contrato en Stellar Testnet.
+            Here you are the municipality. Pick a payment: every attempt goes for real to the contract on Stellar Testnet.
           </p>
           <DemoPanel />
         </Card>
@@ -131,7 +132,7 @@ export default function Home() {
 
       <section>
         <Card>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand">3 · La prueba es pública</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">3 · The proof is public</p>
           <Suspense fallback={<Loading />}>
             <PublicTrail />
           </Suspense>
@@ -139,7 +140,7 @@ export default function Home() {
       </section>
 
       <section className="max-w-3xl text-sm text-muted">
-        <p className="font-medium text-ink">Lo que sigue en el primer sprint</p>
+        <p className="font-medium text-ink">Next in the first sprint</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           {NEXT.map((n) => <li key={n}>{n}</li>)}
         </ul>

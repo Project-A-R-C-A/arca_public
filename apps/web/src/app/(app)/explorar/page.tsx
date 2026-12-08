@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { ActorName, Card, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
+import { en } from "@/lib/en";
 import { crcShort, fmtDate, pct, publicStatus, txUrl } from "@/lib/format";
 
 async function Explorer() {
@@ -19,8 +20,8 @@ async function Explorer() {
               <Card className="h-full transition group-hover:border-brand">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-bold text-ink">{b.name}</p>
-                    <p className="text-sm text-muted">{s.actors[b.institution]?.name}</p>
+                    <p className="font-bold text-ink">{en(b.name)}</p>
+                    <p className="text-sm text-muted">{en(s.actors[b.institution]?.name)}</p>
                   </div>
                   <StatusBadge status={b.status} />
                 </div>
@@ -29,7 +30,7 @@ async function Explorer() {
                 </div>
                 <p className="mt-2 flex justify-between text-sm tabular-nums text-muted">
                   <span>{crcShort(spent)} / {crcShort(b.total)}</span>
-                  <b className="text-ink">{pct(spent, b.total)} %</b>
+                  <b className="text-ink">{pct(spent, b.total)}%</b>
                 </p>
               </Card>
             </Link>
@@ -38,18 +39,18 @@ async function Explorer() {
       </div>
 
       <section>
-        <h2 className="mb-3 text-[15px] font-bold text-ink">Pagos</h2>
+        <h2 className="mb-3 text-[15px] font-bold text-ink">Payments</h2>
         <div className="tabla-caja">
           <table className="tabla">
             <thead>
               <tr>
-                <th>Fecha</th>
-                <th>Partida</th>
-                <th>Objeto</th>
-                <th>Institución</th>
-                <th>Proveedor</th>
-                <th className="num">Monto</th>
-                <th>Estado</th>
+                <th>Date</th>
+                <th>Budget line</th>
+                <th>Description</th>
+                <th>Institution</th>
+                <th>Supplier</th>
+                <th className="num">Amount</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -58,9 +59,9 @@ async function Explorer() {
                 return (
                   <tr key={e.id}>
                     <td>{fmtDate(e.requestedAt)}</td>
-                    <td>{e.lineCode}</td>
-                    <td className="ancha"><b>{e.description}</b></td>
-                    <td>{s.actors[inst]?.name}</td>
+                    <td>{en(e.lineCode)}</td>
+                    <td className="ancha"><b>{en(e.description)}</b></td>
+                    <td>{en(s.actors[inst]?.name)}</td>
                     <td><ActorName actor={s.actors[e.supplier]} address={e.supplier} /></td>
                     <td className="num">
                       {paidTx.get(String(e.id)) ? (
@@ -84,7 +85,7 @@ async function Explorer() {
 export default function ExplorarPage() {
   return (
     <>
-      <PageHeader eyebrow="Público" title="Explorador" />
+      <PageHeader eyebrow="Public" title="Explorer" />
       <Suspense fallback={<Loading cards={2} />}>
         <Explorer />
       </Suspense>
