@@ -5,7 +5,7 @@ import { useActionState, useMemo, useState } from "react";
 import { executeExpense, requestExpense, reviewExpense, type ActionState } from "@/app/actions";
 import { crcShort } from "@/lib/format";
 
-function Result({ state }: { state: ActionState }) {
+export function Result({ state }: { state: ActionState }) {
   if (!state) return null;
   return (
     <div
@@ -34,9 +34,9 @@ async function sha256Hex(data: ArrayBuffer | string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const input =
+export const input =
   "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
-const label = "mb-1 block text-sm font-medium text-ink";
+export const label = "mb-1 block text-sm font-medium text-ink";
 
 export interface BudgetOption {
   id: number;

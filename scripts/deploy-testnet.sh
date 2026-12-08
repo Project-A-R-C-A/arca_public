@@ -160,13 +160,19 @@ JSON
 
 cp deployments/testnet.json apps/web/src/lib/deployment.json
 
+# Conserva DATABASE_URL si ya existía (la base es opcional).
+DB_LINE=$(grep -h '^DATABASE_URL=' apps/web/.env.local 2>/dev/null || true)
 cat > apps/web/.env.local <<ENV
 # Generado por scripts/deploy-testnet.sh. Llaves SOLO de Testnet, nunca de mainnet.
 AERARIUM_CONTRACT_ID=$CONTRACT
 CONTRALORIA_SECRET=$(stellar keys show aer-contraloria)
 MUNI_SECRET=$(stellar keys show aer-muni)
 ONG_SECRET=$(stellar keys show aer-ong)
-RISK_ENGINE_URL=http://127.0.0.1:8000
+AUTORIDAD_SECRET=$(stellar keys show aer-autoridad)
+COOPERACION_SECRET=$(stellar keys show aer-cooperacion)
+EMISOR_SECRET=$(stellar keys show aer-emisor)
+RISK_ENGINE_URL=
+$DB_LINE
 ENV
 
 log "Listo · https://stellar.expert/explorer/testnet/contract/$CONTRACT"
