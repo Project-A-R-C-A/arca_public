@@ -1,15 +1,29 @@
-# Web (Oscar)
+# Aerarium · web
 
-Next.js + TypeScript + Tailwind + shadcn/ui, con la wallet Freighter.
+Next.js 16.5 + Tailwind 4 + `@stellar/stellar-sdk`. Lee el contrato en Stellar Testnet y escribe en él con server actions.
 
-Vistas:
+```bash
+pnpm install
+pnpm dev          # http://localhost:3000
+pnpm build
+```
 
-| Ruta | Usuario | Contenido |
+Necesita `.env.local` (lo genera `scripts/deploy-testnet.sh` o te lo pasa Josué Valles). Detalle en [docs/INFRAESTRUCTURA.md](../../docs/INFRAESTRUCTURA.md).
+
+| Ruta | Quién | Qué hace |
 |---|---|---|
-| `/` | Todos | Landing |
-| `/contraloria` | Fiscalizador | Solicitudes pendientes con su puntaje de riesgo, aprobar o rechazar con nota, alertas |
-| `/institucion` | Ejecutor | Partidas con saldo, nueva solicitud (factura hasheada en el navegador), ejecutar pago |
-| `/proveedor` | Proveedor | Pagos pendientes y ejecutados, con su enlace a stellar.expert |
-| `/explorar` | Ciudadanía | Búsqueda por institución o proveedor, línea de tiempo del presupuesto |
+| `/` | Todos | Landing con estadísticas en vivo |
+| `/explorar`, `/explorar/[id]` | Ciudadanía | Presupuestos, solicitudes y línea de tiempo con cada transacción |
+| `/fiscalizador` | Órgano fiscalizador | Pendientes con puntaje de riesgo; aprobar o rechazar con nota |
+| `/ejecutor/muni`, `/ejecutor/ong` | Institución | Partidas, nueva solicitud con factura hasheada, ejecutar pagos |
+| `/proveedor` | Proveedores | Pagos recibidos y su comprobante |
 
-La conexión con el contrato usa los bindings TypeScript que genera Josué Valles con `stellar contract bindings typescript`. Ver [docs/EQUIPO.md](../../docs/EQUIPO.md#oscar-diseño-y-full-stack).
+| Archivo | Qué hace |
+|---|---|
+| `src/lib/chain.ts` | Lee presupuestos, gastos, actores, saldos y eventos; `invoke()` firma y envía |
+| `src/lib/risk.ts` | Reglas base de riesgo, o el motor de IA si `RISK_ENGINE_URL` existe |
+| `src/app/actions.ts` | Server actions: solicitar, revisar y ejecutar |
+| `src/components/ui.tsx` | Componentes de interfaz (provisionales, Oscar los rediseña) |
+| `src/components/action-forms.tsx` | Formularios con `useActionState` |
+
+Antes de escribir código de Next, leé [AGENTS.md](AGENTS.md): esta versión cambia APIs.
