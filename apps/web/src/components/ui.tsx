@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { en } from "@/lib/en";
 import { STATUS_LABEL, addrUrl, crcShort, pct, shortAddr, txUrl } from "@/lib/format";
 import type { Actor, Line } from "@/lib/types";
 
@@ -50,7 +51,7 @@ export function StatusBadge({ status }: { status: string }) {
 export function RiskBadge({ score }: { score: number }) {
   const style =
     score >= 70 ? "bg-rose-600 text-white" : score >= 40 ? "bg-amber-400 text-amber-950" : "bg-emerald-600 text-white";
-  const label = score >= 70 ? "alto" : score >= 40 ? "medio" : "bajo";
+  const label = score >= 70 ? "high" : score >= 40 ? "medium" : "low";
   return (
     <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${style}`}>
       {score}/100 · {label}
@@ -64,18 +65,18 @@ export function LineBar({ line }: { line: Line }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-4 text-sm">
-        <span className="font-medium text-ink">{line.code}</span>
+        <span className="font-medium text-ink">{en(line.code)}</span>
         <span className="tabular-nums text-muted">
           {crcShort(line.available)} / {crcShort(line.allocated)}
         </span>
       </div>
       <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-zinc-100">
-        <div className="bg-brand" style={{ width: `${spent}%` }} title={`Pagado: ${crcShort(line.spent)}`} />
-        <div className="bg-amber-400" style={{ width: `${committed}%` }} title={`Reservado: ${crcShort(line.committed)}`} />
+        <div className="bg-brand" style={{ width: `${spent}%` }} title={`Paid: ${crcShort(line.spent)}`} />
+        <div className="bg-amber-400" style={{ width: `${committed}%` }} title={`Reserved: ${crcShort(line.committed)}`} />
       </div>
       <div className="mt-1 flex gap-4 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-brand" />Pagado</span>
-        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-amber-400" />Reservado</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-brand" />Paid</span>
+        <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-amber-400" />Reserved</span>
       </div>
     </div>
   );
@@ -84,7 +85,7 @@ export function LineBar({ line }: { line: Line }) {
 export function ActorName({ actor, address }: { actor?: Actor; address: string }) {
   return (
     <span>
-      <span className="text-ink">{actor?.name ?? shortAddr(address)}</span>{" "}
+      <span className="text-ink">{actor?.name ? en(actor.name) : shortAddr(address)}</span>{" "}
       <a href={addrUrl(address)} target="_blank" rel="noreferrer" className="font-mono text-xs text-muted hover:text-brand">
         {shortAddr(address)}
       </a>
@@ -116,7 +117,7 @@ export function ButtonLink({ href, children, variant = "primary" }: { href: stri
 /** Esqueleto con brillo para cualquier pantalla: título, cifras y una tabla. */
 export function Loading({ cards = 3, rows = 6 }: { cards?: number; rows?: number; label?: string }) {
   return (
-    <div className="flex flex-col gap-4" role="status" aria-label="Cargando">
+    <div className="flex flex-col gap-4" role="status" aria-label="Loading">
       <div className={`grid gap-3 ${cards === 4 ? "grid-cols-2 sm:grid-cols-4" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
         {Array.from({ length: cards }, (_, i) => (
           <div key={i} className="grid gap-2.5 rounded-2xl border border-edge bg-white p-5">

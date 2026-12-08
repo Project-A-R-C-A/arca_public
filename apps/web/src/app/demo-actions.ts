@@ -32,10 +32,10 @@ export type DemoResult =
 
 
 const RULE: Record<Exclude<Scenario, "valid">, string> = {
-  unknown_supplier: "Solo se le paga a proveedores autorizados",
-  over_budget: "No se gasta más de lo asignado a la partida",
-  wrong_line: "El dinero solo se usa en las partidas aprobadas",
-  reused_invoice: "Una factura no se cobra dos veces",
+  unknown_supplier: "Only authorized suppliers get paid",
+  over_budget: "You cannot spend more than the line's allocation",
+  wrong_line: "Money is only used on approved budget lines",
+  reused_invoice: "An invoice cannot be charged twice",
 };
 
 /**
@@ -55,7 +55,7 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
   const line = budget?.lines.find((l) => l.code === DEMO_LINE);
   const supplierAddr = Object.values(s.actors).find((a) => a.role === "Supplier" && a.active && a.name.startsWith("Constructora"))?.address;
   if (!budget || !line || !supplierAddr) {
-    return { ok: false, scenario, rule: "Demo", message: "No se encontró el presupuesto de la demo. Hay que correr scripts/deploy-testnet.sh." };
+    return { ok: false, scenario, rule: "Demo", message: "Demo budget not found. Run scripts/deploy-testnet.sh." };
   }
   const BUDGET_ID = budget.id;
 
@@ -101,7 +101,7 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
       sv.str(description),
     ]);
     const expenseId = Number(req.value);
-    steps.push({ label: "El contrato validó las reglas y reservó el monto", hash: req.hash });
+    steps.push({ label: "The contract validated the rules and reserved the amount", hash: req.hash });
 
     const review = await invoke(signers.fiscalizador(), "review_expense", [
       sv.u64(expenseId),
@@ -109,10 +109,10 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
       sv.u32(10),
       sv.str("Demo: pago dentro de las reglas"),
     ]);
-    steps.push({ label: "Autorización firmada", hash: review.hash });
+    steps.push({ label: "Authorization signed", hash: review.hash });
 
     const pay = await invoke(muni, "execute_expense", [sv.address(muni.publicKey()), sv.u64(expenseId)]);
-    steps.push({ label: "El contrato le pagó directo al proveedor", hash: pay.hash });
+    steps.push({ label: "The contract paid the supplier directly", hash: pay.hash });
 
     updateTag("chain");
     const after = await getChainState();
@@ -133,7 +133,7 @@ export async function attemptPayment(scenario: Scenario): Promise<DemoResult> {
     };
   } catch (err) {
     if (steps.length > 0) updateTag("chain");
-    const message = err instanceof ContractError ? err.message : err instanceof Error ? err.message : "Error inesperado";
-    return { ok: false, scenario, rule: scenario === "valid" ? "Pago" : RULE[scenario], message };
+    const message = err instanceof ContractError ? err.message : err instanceof Error ? err.message : "Unexpected error";
+    return { ok: false, scenario, rule: scenario === "valid" ? "Payment" : RULE[scenario], message };
   }
 }
