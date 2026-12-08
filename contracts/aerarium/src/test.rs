@@ -719,3 +719,23 @@ fn cancel_requested_expense_releases_reservation_and_rejects_invalid_calls() {
         Err(Ok(Error::ExpenseNotFound))
     );
 }
+
+#[test]
+fn extend_expense_ttl_rejects_unknown_id() {
+    let t = setup();
+    let e = &t.env;
+    assert_eq!(
+        t.client.try_extend_expense_ttl(&999),
+        Err(Ok(Error::ExpenseNotFound))
+    );
+
+    let id = t.request("5.02.02", 5 * M, 1).unwrap();
+    let now = e.ledger().sequence();
+    e.ledger().set_sequence_number(now + 100 * DAY_IN_LEDGERS);
+    t.client.extend_expense_ttl(&id);
+    e.as_contract(&t.client.address, || {
+        use soroban_sdk::testutils::storage::Persistent as _;
+        let p = e.storage().persistent();
+        assert_eq!(p.get_ttl(&DataKey::Expense(id)), TTL_EXTEND_TO);
+    });
+}
