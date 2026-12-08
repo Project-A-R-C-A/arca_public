@@ -45,16 +45,21 @@ async function FundRules() {
 /** Lo que cualquier persona puede comprobar sin pedirle nada a la institución. */
 async function PublicTrail() {
   const s = await liveChainState();
+  // Solo los pagos del fondo de la demo, para que cuadren con sus partidas.
+  const b = demoBudget(s);
+  const mine = s.expenses.filter((x) => x.budgetId === b?.id);
   const paid = s.events
     .filter((e) => e.kind === "expense_executed")
+    .map((e) => ({ e, x: mine.find((x) => String(x.id) === e.ref) }))
+    .filter(({ x }) => x)
     .toReversed()
-    .slice(0, 6)
-    .map((e) => ({ e, x: s.expenses.find((x) => String(x.id) === e.ref) }));
-  const total = s.expenses.reduce((a, e) => a + paidAmount(e), 0);
+    .slice(0, 6);
+  const total = mine.reduce((a, e) => a + paidAmount(e), 0);
+  const count = mine.filter((e) => paidAmount(e) > 0).length;
   return (
     <div>
       <p className="text-sm text-muted">
-        {crcShort(total)} pagados en {s.expenses.filter((e) => paidAmount(e) > 0).length} pagos. Cada uno tiene su transacción.
+        {crcShort(total)} pagados de este fondo en {count} {count === 1 ? "pago" : "pagos"}. Cada uno tiene su transacción.
       </p>
       <ul className="mt-3 divide-y divide-line text-sm">
         {paid.map(({ e, x }) => (
@@ -75,12 +80,13 @@ async function PublicTrail() {
   );
 }
 
+// Igual que el primer sprint del scope of work de Instawards.
 const NEXT = [
-  "Revisión de riesgo con IA antes de aprobar",
-  "Retención del 10 % hasta el acta de recepción",
-  "Paneles por rol: financiador, institución, órgano de control y proveedor",
-  "Reportes por partida y proveedor con descarga",
-  "Firma con la wallet de cada institución",
+  "Firma desde la wallet de cada persona, sin llaves en el servidor",
+  "Pagos grandes con dos firmas, la del financiador y la de quien revisa",
+  "Historial permanente: el indexador guarda cada pago en una base de datos",
+  "Puntaje de riesgo con precios de referencia de SICOP",
+  "Revisión de seguridad del contrato antes de pasar a la red principal",
 ];
 
 export default function Home() {
@@ -115,9 +121,9 @@ export default function Home() {
           </div>
         </Card>
         <Card>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand">2 · Intentá pagar</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">2 · Intente un pago</p>
           <p className="mb-4 mt-1 text-sm text-muted">
-            Sos la municipalidad. Elegí un pago: cada intento va de verdad al contrato en Stellar Testnet.
+            Aquí usted es la municipalidad. Elija un pago: cada intento va de verdad al contrato en Stellar Testnet.
           </p>
           <DemoPanel />
         </Card>
@@ -133,7 +139,7 @@ export default function Home() {
       </section>
 
       <section className="max-w-3xl text-sm text-muted">
-        <p className="font-medium text-ink">Lo que sigue en los sprints</p>
+        <p className="font-medium text-ink">Lo que sigue en el primer sprint</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           {NEXT.map((n) => <li key={n}>{n}</li>)}
         </ul>

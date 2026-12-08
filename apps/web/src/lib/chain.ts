@@ -72,13 +72,36 @@ function toLine(r: Raw): Line {
   return { code: String(r.code), allocated, committed, spent, available: allocated - committed - spent };
 }
 
-async function readBudget(id: number): Promise<Budget | null> {
-  const r = (await read(aerarium, "get_budget", sv.u64(id))) as Raw | undefined;
-  if (!r) return null;
-  const codes = (r.line_codes as string[]) ?? [];
-  const lines = await Promise.all(
-    codes.map(async (c) => toLine((await read(aerarium, "get_line", sv.u64(id), sv.str(c))) as Raw)),
+/** Clave de almacenamiento `DataKey::Nombre(args…)` del contrato: un vec con el nombre como símbolo. */
+const dataKey = (name: string, ...args: xdr.ScVal[]) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), ...args]);
+
+/**
+ * Lee varias entradas persistentes del contrato con getLedgerEntries: una llamada
+ * por cada 200 claves, en vez de una simulación por dato. Devuelve undefined
+ * donde la entrada no existe (lo mismo que el getter devolvería como None).
+ */
+async function readEntries(keys: xdr.ScVal[]): Promise<(Raw | undefined)[]> {
+  const ledgerKeys = keys.map((key) =>
+    xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: aerarium.address().toScAddress(),
+        key,
+        durability: xdr.ContractDataDurability.persistent,
+      }),
+    ),
   );
+  const chunks: xdr.LedgerKey[][] = [];
+  for (let i = 0; i < ledgerKeys.length; i += 200) chunks.push(ledgerKeys.slice(i, i + 200));
+  const found = new Map<string, Raw>();
+  for (const { entries } of await Promise.all(chunks.map((c) => server.getLedgerEntries(...c)))) {
+    for (const e of entries) {
+      if (e.val.type === "contractData") found.set(e.key.toXDR("base64"), scValToNative(e.val.contractData.val) as Raw);
+    }
+  }
+  return ledgerKeys.map((k) => found.get(k.toXDR("base64")));
+}
+
+function toBudget(id: number, r: Raw, lines: Line[]): Budget {
   return {
     id,
     name: String(r.name),
@@ -92,9 +115,7 @@ async function readBudget(id: number): Promise<Budget | null> {
   };
 }
 
-async function readExpense(id: number): Promise<Expense | null> {
-  const r = (await read(aerarium, "get_expense", sv.u64(id))) as Raw | undefined;
-  if (!r) return null;
+function toExpense(id: number, r: Raw): Expense {
   return {
     id,
     budgetId: Number(r.budget_id),
@@ -123,9 +144,7 @@ export async function findDocument(hashHex: string): Promise<number | null> {
   return id === undefined || id === null ? null : Number(id);
 }
 
-async function readActor(address: string): Promise<Actor | null> {
-  const r = (await read(aerarium, "get_actor", sv.address(address))) as Raw | undefined;
-  if (!r) return null;
+function toActor(address: string, r: Raw): Actor {
   return {
     address,
     role: variant(r.role) as Actor["role"],
@@ -187,7 +206,8 @@ export async function liveChainState(): Promise<ChainState> {
 export async function getChainState(): Promise<ChainState> {
   "use cache";
   cacheTag("chain");
-  cacheLife({ stale: 5, revalidate: 10, expire: 120 });
+  // Se refresca en segundo plano cada 10 s; con `expire` largo nadie espera una lectura bloqueante.
+  cacheLife({ stale: 5, revalidate: 10, expire: 86_400 });
 
   const [counts, { events, source }, treasury] = await Promise.all([
     read(aerarium, "counts") as Promise<[bigint, bigint]>,
@@ -208,22 +228,36 @@ export async function getChainState(): Promise<ChainState> {
       ...events.filter((e) => e.kind === "actor_registered").map((e) => e.ref),
     ]),
   ];
-  const [budgets, expenses, actorList] = await Promise.all([
-    Promise.all(range(nb).map(readBudget)),
-    Promise.all(range(ne).map(readExpense)),
-    Promise.all(addresses.map(readActor)),
+  // Presupuestos, gastos y actores en una sola lectura del ledger.
+  const raw = await readEntries([
+    ...range(nb).map((id) => dataKey("Budget", sv.u64(id))),
+    ...range(ne).map((id) => dataKey("Expense", sv.u64(id))),
+    ...addresses.map((a) => dataKey("Actor", sv.address(a))),
   ]);
+  const budgetRaw = raw.slice(0, nb);
+  const expenseRaw = raw.slice(nb, nb + ne);
+  const actorRaw = raw.slice(nb + ne);
 
   const actors: Record<string, Actor> = { [ADMIN_ACTOR.address]: ADMIN_ACTOR };
-  for (const a of actorList) if (a) actors[a.address] = a;
+  addresses.forEach((a, i) => {
+    if (actorRaw[i]) actors[a] = toActor(a, actorRaw[i]);
+  });
   const suppliers = Object.values(actors).filter((a) => a.role === "Supplier").map((a) => a.address);
-  const supplierBalances = await Promise.all(suppliers.map(balance));
+
+  // Las partidas de cada presupuesto (otra lectura) y los saldos de los proveedores, a la vez.
+  const lineRefs = budgetRaw.flatMap((r, i) => (r ? ((r.line_codes as string[]) ?? []).map((code) => ({ id: i + 1, code })) : []));
+  const [lineRaw, supplierBalances] = await Promise.all([
+    readEntries(lineRefs.map((l) => dataKey("Line", sv.u64(l.id), sv.str(l.code)))),
+    Promise.all(suppliers.map(balance)),
+  ]);
+  const linesOf = (id: number) =>
+    lineRefs.flatMap((l, i) => (l.id === id && lineRaw[i] ? [toLine(lineRaw[i])] : []));
 
   return {
     contractId: dep.contractId,
     actors,
-    budgets: budgets.filter((b): b is Budget => b !== null),
-    expenses: expenses.filter((e): e is Expense => e !== null),
+    budgets: budgetRaw.flatMap((r, i) => (r ? [toBudget(i + 1, r, linesOf(i + 1))] : [])),
+    expenses: expenseRaw.flatMap((r, i) => (r ? [toExpense(i + 1, r)] : [])),
     events,
     eventSource: source,
     treasury,
@@ -246,7 +280,7 @@ export function isExecutor(slug: string): slug is ExecutorSlug {
 
 function signer(envName: string): Keypair {
   const secret = process.env[envName];
-  if (!secret) throw new Error(`Falta la variable ${envName}. Corré scripts/deploy-testnet.sh.`);
+  if (!secret) throw new Error(`Falta la variable ${envName}. Hay que correr scripts/deploy-testnet.sh.`);
   return Keypair.fromSecret(secret);
 }
 
@@ -347,7 +381,7 @@ export async function depositToTreasury(amount: number) {
 export async function createSupplierAccount(): Promise<string> {
   const kp = Keypair.random();
   const fund = await fetch(`https://friendbot.stellar.org?addr=${kp.publicKey()}`);
-  if (!fund.ok) throw new ContractError("Friendbot no pudo fondear la cuenta de prueba. Probá de nuevo.");
+  if (!fund.ok) throw new ContractError("Friendbot no pudo fondear la cuenta de prueba. Intente de nuevo.");
   try {
     const source = await server.getAccount(kp.publicKey());
     const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: dep.networkPassphrase })

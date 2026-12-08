@@ -37,9 +37,9 @@ export async function requestExpense(_prev: ActionState, form: FormData): Promis
   const invoiceHash = String(form.get("invoiceHash") ?? "");
 
   if (!isExecutor(slug)) return { ok: false, message: "Institución desconocida." };
-  if (!budgetId || !lineCode || !supplier) return { ok: false, message: "Elegí presupuesto, partida y proveedor." };
+  if (!budgetId || !lineCode || !supplier) return { ok: false, message: "Falta elegir presupuesto, partida y proveedor." };
   if (!(amount > 0)) return { ok: false, message: "El monto debe ser mayor a cero." };
-  if (!description) return { ok: false, message: "Agregá una descripción del bien o servicio." };
+  if (!description) return { ok: false, message: "Falta la descripción del bien o servicio." };
   if (!/^[0-9a-f]{64}$/.test(invoiceHash)) return { ok: false, message: "Falta la huella de la factura." };
 
   try {
@@ -215,17 +215,17 @@ export async function createBudget(_prev: ActionState, form: FormData): Promise<
     .filter((l) => l.code || l.amount);
 
   if (!isFunder(slug)) return { ok: false, message: "Financiador desconocido." };
-  if (!institution) return { ok: false, message: "Elegí la institución que va a ejecutar el presupuesto." };
-  if (!name) return { ok: false, message: "Poné un nombre al presupuesto." };
+  if (!institution) return { ok: false, message: "Falta elegir la institución que va a ejecutar el presupuesto." };
+  if (!name) return { ok: false, message: "Falta el nombre del presupuesto." };
   if (!(fiscalYear >= 2000 && fiscalYear <= 2100)) return { ok: false, message: "Año fiscal inválido." };
   if (!(total > 0)) return { ok: false, message: "El total debe ser mayor a cero." };
-  if (!lines.length) return { ok: false, message: "Agregá al menos una partida." };
+  if (!lines.length) return { ok: false, message: "Hace falta al menos una partida." };
   if (lines.some((l) => !l.code || !(l.amount > 0))) {
     return { ok: false, message: "Cada partida necesita un código y un monto mayor a cero." };
   }
   // Fin del día elegido, hora de Costa Rica (UTC-6, sin horario de verano).
   const expiresAt = Math.floor(new Date(`${expires}T23:59:59-06:00`).getTime() / 1000);
-  if (!Number.isFinite(expiresAt)) return { ok: false, message: "Elegí la fecha de vencimiento." };
+  if (!Number.isFinite(expiresAt)) return { ok: false, message: "Falta la fecha de vencimiento." };
 
   try {
     const kp = signers.funder(slug);
@@ -279,7 +279,7 @@ export async function modifyBudget(_prev: ActionState, form: FormData): Promise<
   const from = String(form.get("fromCode") ?? "");
   const to = String(form.get("toCode") ?? "");
   const amount = colonesFrom(form.get("amount"));
-  if (!from || !to || from === to) return { ok: false, message: "Elegí dos partidas distintas." };
+  if (!from || !to || from === to) return { ok: false, message: "Hay que elegir dos partidas distintas." };
   if (!(amount > 0)) return { ok: false, message: "El monto debe ser mayor a cero." };
   try {
     const { hash } = await invoke(signers.fiscalizador(), "modify_budget", [
