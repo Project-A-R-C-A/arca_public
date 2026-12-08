@@ -38,7 +38,7 @@ supplier, line,  →  balance, supplier,     →  risk score and       →  stra
 amount              invoice, deadline         reviewer signature      the supplier
 ```
 
-Contract flow: `register_actor` → `create_budget` → `approve_budget` → `request_expense` → `review_expense` → `execute_expense` → `confirm_delivery` → `close_budget`.
+Contract flow: `register_actor` → `create_budget` → `approve_budget` → `request_expense` → `review_expense` → `execute_expense` → `confirm_delivery` → `close_budget` (plus `cancel_expense`, `set_admin`, `upgrade`, `extend_budget_ttl`, and `extend_expense_ttl`).
 
 ---
 
@@ -49,24 +49,25 @@ Contract flow: `register_actor` → `create_budget` → `approve_budget` → `re
 - **Language**: Rust
 - **SDK**: soroban-sdk 26
 - **Network**: Stellar Testnet
-- **Tests**: 27 unit tests with the Soroban test utilities
+- **Tests**: 34 unit tests with the Soroban test utilities
 
 ### Web
 
 - **Framework**: Next.js 16 with App Router, React 19
 - **Language**: TypeScript
 - **Styling**: TailwindCSS 4, Motion
+- **Auth & i18n**: Auth.js (Credentials + bcrypt) and ES/EN locale switcher
 - **Stellar**: `@stellar/stellar-sdk` 17 against Stellar RPC
-- **Database**: PostgreSQL, optional, for the event indexer
+- **Database**: PostgreSQL, optional, for the event indexer and user accounts
 
 ### Risk score
 
 - Explainable base rules in TypeScript today (`apps/web/src/lib/risk.ts`)
-- An AI risk engine can plug in through `RISK_ENGINE_URL`; the web falls back to the base rules if it fails
+- Reference HTTP service in `services/risk-engine/server.mjs` (`POST /score` + `GET /health`); configurable through `RISK_ENGINE_URL`, with automatic fallback to base rules if unavailable
 
 ### Tooling
 
-- **CI**: GitHub Actions runs the contract tests, the wasm build, type checks and the web build on every PR
+- **CI**: GitHub Actions runs the contract tests, the wasm build, web unit tests (`pnpm test`), type checks and the web build on every PR
 - **Package managers**: Cargo and pnpm
 - **CLI**: [Stellar CLI](https://developers.stellar.org/docs/tools/cli)
 
@@ -75,10 +76,10 @@ Contract flow: `register_actor` → `create_budget` → `approve_budget` → `re
 ## 📁 Project Structure
 
 ```
-arca/
+arca_public/
 ├── contracts/aerarium/      # Soroban contract: actors, budgets, expenses and payments
-├── apps/web/                # Next.js app for every role and the public explorer
-├── services/risk-engine/    # API contract for the AI risk engine
+├── apps/web/                # Next.js app for every role, Auth.js accounts and public explorer
+├── services/risk-engine/    # Reference HTTP scoring service (POST /score, GET /health)
 ├── scripts/                 # Testnet deployment and demo data
 ├── deployments/             # Public IDs of the current deployment
 └── docs/                    # Idea, MVP, team, tasks and infrastructure
@@ -108,11 +109,21 @@ stellar contract build    # builds target/wasm32v1-none/release/aerarium.wasm
 
 ```bash
 cd apps/web
+cp .env.example .env.local
 pnpm install
+pnpm test                 # run Node unit tests
 pnpm dev
 ```
 
-The web needs `apps/web/.env.local`. The deploy script writes it for you:
+For role-scoped login and the Postgres event indexer:
+
+```bash
+cd apps/web
+pnpm db:migrate
+SEED_USERS_PASSWORD='...' pnpm db:seed-users
+```
+
+`scripts/deploy-testnet.sh` can also generate `apps/web/.env.local` for Testnet:
 
 ```bash
 ./scripts/deploy-testnet.sh
@@ -120,7 +131,16 @@ The web needs `apps/web/.env.local`. The deploy script writes it for you:
 
 It creates the accounts, a test CRC asset, a **new** contract and demo data. Tell the team before running it.
 
+### Reference Risk Engine
+
+```bash
+node --test services/risk-engine/server.test.mjs
+node services/risk-engine/server.mjs   # listens on PORT (default 8081)
+```
+
 ### Environment variables
+
+See [`apps/web/.env.example`](apps/web/.env.example) for the full template:
 
 | Variable | Purpose |
 |---|---|
@@ -128,9 +148,11 @@ It creates the accounts, a test CRC asset, a **new** contract and demo data. Tel
 | `MUNI_SECRET` / `ONG_SECRET` | Testnet keys of the two institutions |
 | `AUTORIDAD_SECRET` / `COOPERACION_SECRET` | Testnet keys of the two funders |
 | `EMISOR_SECRET` | Issuer of the test CRC asset |
-| `DATABASE_URL` | Optional. Postgres for the indexer; empty means events are read from RPC |
+| `DATABASE_URL` | Postgres for the event indexer and Auth.js accounts; empty disables login and reads events from RPC |
+| `AUTH_SECRET` | Auth.js session encryption secret (`openssl rand -base64 32`) |
+| `SEED_USERS_PASSWORD` | Password used once by `pnpm db:seed-users` (`*@arca.demo`) |
 | `CRON_SECRET` | Optional. Protects `GET /api/indexer` |
-| `RISK_ENGINE_URL` | Optional. AI risk engine; empty means base rules |
+| `RISK_ENGINE_URL` | Optional. AI risk engine; empty falls back to base rules |
 
 These are demo keys for Testnet only. Signing from each user's own wallet is on the roadmap.
 
@@ -138,17 +160,20 @@ These are demo keys for Testnet only. Signing from each user's own wallet is on 
 
 ## 📱 Web routes
 
-- `/` - Landing page
+- `/` - Landing page (with 30-second demo video)
 - `/demo` - One-feature demo: the check before payment
 - `/panel` - Overview
+- `/login` / `/signup` - Auth.js Credentials login and pending account signup
 - `/financiador/[slug]` - Funder: create and approve budgets
 - `/ejecutor/[slug]` - Institution: request and execute payments
-- `/fiscalizador` - Reviewer: approve or reject with the risk score
+- `/fiscalizador` - Reviewer: approve or reject with the risk score (`/actores`, `/presupuestos`)
 - `/proveedor` - Suppliers and the payments they received
 - `/explorar` - Public explorer, with each fund's timeline
 - `/verificar` - Check an invoice against the hash saved with the payment
 - `/reportes` - Reports and CSV export
+- `/api/health` - Public deployment and service configuration status
 - `/api/indexer` - Copies contract events to Postgres, for a cron job
+- `/api/auth/[...nextauth]` - Auth.js session handler
 
 ---
 
