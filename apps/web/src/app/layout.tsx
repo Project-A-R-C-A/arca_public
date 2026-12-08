@@ -1,50 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import Link from "next/link";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Arca · Presupuestos programables sobre Stellar",
+  title: "Arca · Que cada colón se gaste en lo aprobado",
   description:
-    "El dinero entregado con un fin solo puede gastarse en ese fin: control preventivo, fiscalización con IA y transparencia verificable en Stellar.",
+    "Arca ata cada colón a un fin, un plazo y proveedores autorizados. Los pagos que no cumplen se frenan antes de salir y cualquiera puede ver cómo se usó el dinero.",
 };
-
-// La demo muestra una sola funcionalidad. Las páginas por rol siguen en el código (/fiscalizador, /ejecutor, /financiador,
-// /proveedor, /reportes, /verificar) pero salen del menú hasta los siguientes sprints.
-const NAV = [
-  { href: "/", label: "Demo" },
-  { href: "/explorar", label: "Seguir el dinero" },
-];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
-        <div className="bg-ink px-4 py-1.5 text-center text-xs text-white/80">
-          Demo en Stellar Testnet · instituciones y proveedores ficticios · el CRC es un colón de prueba
-        </div>
-        <header className="border-b border-line bg-white">
-          <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-            <Link href="/" className="mr-4 text-lg font-semibold tracking-tight text-ink">
-              Arca
-            </Link>
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="text-sm text-muted hover:text-brand">
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-        </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">{children}</main>
-        <footer className="border-t border-line py-6 text-center text-xs text-muted">
-          Arca · Pura Vida Hackathon 2026 ·{" "}
-          <a className="hover:text-brand" href="https://github.com/Project-A-R-C-A/arca_public">código abierto</a>
-        </footer>
-      </body>
+    <html lang="es" data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}>
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }
