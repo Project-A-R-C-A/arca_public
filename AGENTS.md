@@ -59,7 +59,12 @@ cd apps/web && pnpm install && pnpm dev
 docker run -d --name aerarium-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=aerarium -p 5434:5432 postgres:17
 echo 'DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5434/aerarium' >> apps/web/.env.local
 cd apps/web && pnpm db:migrate
+
+# Cuentas (login): necesita DATABASE_URL y AUTH_SECRET. Crea una cuenta activa por rol (*@arca.demo)
+SEED_USERS_PASSWORD='…' pnpm db:seed-users
 ```
+
+Login y registro: Auth.js (Credentials) en `src/auth.ts`, reglas en `src/lib/auth-rules.ts` (`pnpm test`). Una cuenta nueva queda pendiente hasta que el fiscalizador le da un rol en `/fiscalizador/actores`. Toda server action que firma valida la sesión (`requireSigner`).
 
 La base es un **índice** de los eventos del contrato, no la fuente de verdad: se puede borrar y reconstruir. Existe porque el RPC público solo guarda eventos unos 7 días. Vistas para reportes y para el motor de IA: `v_expenses`, `v_supplier_totals`, `v_budget_history`, `v_actors`.
 

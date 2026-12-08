@@ -275,7 +275,7 @@ export const EXECUTORS = {
 export type ExecutorSlug = keyof typeof EXECUTORS;
 
 export function isExecutor(slug: string): slug is ExecutorSlug {
-  return slug in EXECUTORS;
+  return Object.hasOwn(EXECUTORS, slug);
 }
 
 function signer(envName: string): Keypair {
@@ -292,7 +292,7 @@ export const FUNDERS = {
 export type FunderSlug = keyof typeof FUNDERS;
 
 export function isFunder(slug: string): slug is FunderSlug {
-  return slug in FUNDERS;
+  return Object.hasOwn(FUNDERS, slug);
 }
 
 export const signers = {
