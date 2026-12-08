@@ -26,12 +26,12 @@ La portada `/` es la landing; sus botones "Entrar a la demo" y el menú de la ap
 
 | Capa | En el MVP | Responsable | Estado |
 |---|---|---|---|
-| **Contrato Soroban** (`contracts/aerarium`) | Identidad y roles, presupuestos con partidas, modificaciones, cierre con quema, solicitud → revisión → pago con un activo de Stellar, eventos | Josué Valles | ✅ Escrito, 19 tests pasan |
+| **Contrato Soroban** (`contracts/aerarium`) | Identidad y roles, presupuestos con partidas, modificaciones, cierre con quema, cancelación de gastos, traspaso de admin, TTL, solicitud → revisión → pago con un activo de Stellar, eventos | Josué Valles | ✅ Escrito, 34 tests pasan |
 | **Despliegue Testnet** | Colón de prueba (SAC), contrato, cuentas demo y datos (`scripts/deploy-testnet.sh`) | Josué Valles | ✅ [Contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CBG2TVSVPHTXSNJBLNPVZFEBBDHBDXKLKTGJMVHQKIT5ZXWCSJZ2VDGR) |
-| **Riesgo** | Reglas base en TypeScript dentro de la web (ya funcionan). Motor de IA opcional por `RISK_ENGINE_URL` | Oscar Wu | Reglas ✅, IA pendiente |
-| **Web** (`apps/web`) | Fiscalizador (gastos, presupuestos, actores), Financiador, Ejecutor (muni y ONG), Proveedor y Explorador público. Cada función del contrato tiene su pantalla. Firma el servidor con cuentas de Testnet | Oscar (diseño) + Josué Valles | ✅ Funciona, falta diseño y wallet |
+| **Riesgo** | Reglas base en TypeScript dentro de la web + servicio de referencia `services/risk-engine/server.mjs` (`POST /score`) con tests | Oscar Wu | ✅ Reglas y servicio HTTP |
+| **Web** (`apps/web`) | Fiscalizador (gastos, presupuestos, actores), Financiador, Ejecutor (muni y ONG), Proveedor, Explorador público, Auth.js (`/login`, `/signup`) e i18n ES/EN. Firma el servidor con cuentas de Testnet tras validar sesión | Oscar (diseño) + Josué Valles | ✅ Funciona con Auth.js, falta Freighter |
 | **Eventos e indexador** | La web lee los eventos por RPC y los copia a Postgres con vistas SQL para reportes y para la IA. Sin base, sigue leyendo del RPC | Josué Valles | ✅ |
-| **Landing y marca** | Una página: problema, solución, clientes y enlace a la demo | Oscar | Pendiente |
+| **Landing y marca** | Portada con video demo de 30s, flujo de pago, problema, solución, clientes y enlace a la demo | Oscar | ✅ Publicada |
 
 ## Decisiones para llegar a tiempo
 
