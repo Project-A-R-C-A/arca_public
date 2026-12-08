@@ -2,7 +2,14 @@
 
 Servicio que asigna un puntaje de riesgo a cada solicitud de gasto antes de que el órgano fiscalizador la revise. **No decide**: el contrato aplica las reglas obligatorias y este motor solo señala qué conviene revisar.
 
-**Todavía no hay código acá.** Mientras tanto, la web usa reglas base en TypeScript (`apps/web/src/lib/risk.ts`). Cuando este servicio exista, alcanza con poner `RISK_ENGINE_URL=http://…` en `apps/web/.env.local`: la web lo consulta con un timeout de 4 s y, si falla, vuelve a las reglas base. Stack libre (Python + FastAPI está bien).
+Incluye una implementación de referencia sin dependencias externas (`scorer.mjs` y `server.mjs`) alineada con las reglas base en `apps/web/src/lib/risk.ts`:
+
+```bash
+node --test services/risk-engine/server.test.mjs
+PORT=8081 node services/risk-engine/server.mjs
+```
+
+Con `RISK_ENGINE_URL=http://127.0.0.1:8081` en `apps/web/.env.local`, la web consulta `POST /score` con un timeout de 4 s y, si falla, vuelve a las reglas base. Puede reemplazarse por un servicio FastAPI/LLM siempre que mantenga el contrato abajo.
 
 ## Contrato de API
 
