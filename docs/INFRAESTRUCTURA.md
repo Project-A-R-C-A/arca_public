@@ -18,13 +18,14 @@
 | Lectura de datos | Simulación de llamadas de lectura + `getEvents` del RPC público | RPC público de Testnet | 0 |
 | Base de datos | Postgres 17 (`postgres` 4 para Node). Esquema en `apps/web/db/schema.sql` | Docker en local; Neon o Supabase gratis en la nube | 0 |
 | Riesgo | Reglas en TypeScript (`apps/web/src/lib/risk.ts`) | Dentro de la web | 0 |
-| Motor de IA (opcional) | Lo decide Joaquín. Cumple `POST /score` | Railway o Render | 0–5 USD |
+| Motor de IA (opcional) | Servicio HTTP de referencia en `services/risk-engine/server.mjs` (`POST /score` y `GET /health`); reemplazable por modelo entrenado | Railway o Render | 0–5 USD |
 | Repo y CI | GitHub (`Project-A-R-C-A/arca_public`) | — | 0 |
 
 **La fuente de verdad es el contrato.** Postgres es un índice de sus eventos: el RPC público solo los guarda unos 7 días, así que el indexador los copia para tener el historial, búsquedas y reportes. Se puede borrar y reconstruir.
 
 - Cada vez que una página lee el estado, la web sincroniza los eventos nuevos (`syncEvents()`). Si la base no responde, lee directo del RPC.
 - `GET /api/indexer` hace lo mismo para un cron. Si `CRON_SECRET` está definido, pide `Authorization: Bearer <CRON_SECRET>`.
+- `GET /api/health` expone el estado del despliegue público (`network`, `contractId`) y banderas de configuración (`dbConfigured`, `authConfigured`, `riskEngineConfigured`).
 - Vistas: `v_expenses` (solicitud + revisión + pago), `v_supplier_totals`, `v_budget_history`, `v_actors`.
 - Local: `docker run -d --name aerarium-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=aerarium -p 5434:5432 postgres:17` y `pnpm db:migrate` dentro de `apps/web`.
 
@@ -42,7 +43,7 @@ Presupuesto de infraestructura del sprint: **USD 300** (ver [SCOPE-OF-WORK.md](S
 
 ## Variables de entorno de la web
 
-`apps/web/.env.local` (lo genera `scripts/deploy-testnet.sh`; git lo ignora):
+`apps/web/.env.local` (plantilla en `apps/web/.env.example`, o lo genera `scripts/deploy-testnet.sh`; git lo ignora):
 
 | Variable | Qué es |
 |---|---|
