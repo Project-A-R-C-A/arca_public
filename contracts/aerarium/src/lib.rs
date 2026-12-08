@@ -243,6 +243,12 @@ pub struct ExpenseReviewed {
 }
 
 #[contractevent]
+pub struct AdminChanged {
+    pub old_admin: Address,
+    pub new_admin: Address,
+}
+
+#[contractevent]
 pub struct ExpenseExecuted {
     #[topic]
     pub expense_id: u64,
@@ -284,9 +290,63 @@ impl Aerarium {
     /// activo de Stellar con el que se paga a proveedores.
     pub fn __constructor(env: Env, admin: Address, payment_token: Address) {
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::Token, &payment_token);
+        env.storage()
+            .instance()
+            .set(&DataKey::Token, &payment_token);
         env.storage().instance().set(&DataKey::NextBudgetId, &1u64);
         env.storage().instance().set(&DataKey::NextExpenseId, &1u64);
+    }
+
+    // ── Administración ──
+
+    /// Pasa la administración a otra cuenta. Firman la actual y la nueva, así
+    /// no se puede entregar a una dirección mal escrita.
+    pub fn set_admin(env: Env, new_admin: Address) {
+        let old_admin = admin(&env);
+        old_admin.require_auth();
+        new_admin.require_auth();
+        env.storage().instance().set(&DataKey::Admin, &new_admin);
+        AdminChanged {
+            old_admin,
+            new_admin,
+        }
+        .publish(&env);
+    }
+
+    /// Reemplaza el código del contrato sin cambiar su dirección ni sus datos.
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        admin(&env).require_auth();
+        env.deployer().update_current_contract_wasm(new_wasm_hash);
+    }
+
+    /// Renueva el TTL del contrato, de un presupuesto y de sus partidas para
+    /// que no se archiven. Cualquiera puede pagarlo: no cambia ningún dato.
+    pub fn extend_budget_ttl(env: Env, budget_id: u64) -> Result<(), Error> {
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        let budget = load_budget(&env, budget_id)?;
+        let storage = env.storage().persistent();
+        storage.extend_ttl(&DataKey::Budget(budget_id), TTL_THRESHOLD, TTL_EXTEND_TO);
+        for code in budget.line_codes.iter() {
+            storage.extend_ttl(
+                &DataKey::Line(budget_id, code),
+                TTL_THRESHOLD,
+                TTL_EXTEND_TO,
+            );
+        }
+        Ok(())
+    }
+
+    /// Renueva el TTL de un gasto. Cualquiera puede pagarlo.
+    pub fn extend_expense_ttl(env: Env, expense_id: u64) -> Result<(), Error> {
+        load_expense(&env, expense_id)?;
+        env.storage().persistent().extend_ttl(
+            &DataKey::Expense(expense_id),
+            TTL_THRESHOLD,
+            TTL_EXTEND_TO,
+        );
+        Ok(())
     }
 
     // ── Identidad ──
@@ -303,7 +363,12 @@ impl Aerarium {
         if env.storage().persistent().has(&key) {
             return Err(Error::ActorAlreadyRegistered);
         }
-        let record = Actor { role, name: name.clone(), legal_id, active: true };
+        let record = Actor {
+            role,
+            name: name.clone(),
+            legal_id,
+            active: true,
+        };
         set_persistent(&env, &key, &record);
         ActorRegistered { actor, role, name }.publish(&env);
         Ok(())
@@ -361,9 +426,16 @@ impl Aerarium {
             if codes.contains(&code) {
                 return Err(Error::DuplicateLine);
             }
-            allocated_sum = allocated_sum.checked_add(amount).ok_or(Error::InvalidAmount)?;
+            allocated_sum = allocated_sum
+                .checked_add(amount)
+                .ok_or(Error::InvalidAmount)?;
             codes.push_back(code.clone());
-            let line = Line { code: code.clone(), allocated: amount, committed: 0, spent: 0 };
+            let line = Line {
+                code: code.clone(),
+                allocated: amount,
+                committed: 0,
+                spent: 0,
+            };
             set_persistent(&env, &DataKey::Line(id, code), &line);
         }
         if allocated_sum > total {
@@ -382,7 +454,13 @@ impl Aerarium {
             line_codes: codes,
         };
         set_persistent(&env, &DataKey::Budget(id), &budget);
-        BudgetCreated { budget_id: id, institution, total, fiscal_year }.publish(&env);
+        BudgetCreated {
+            budget_id: id,
+            institution,
+            total,
+            fiscal_year,
+        }
+        .publish(&env);
         Ok(id)
     }
 
@@ -396,7 +474,11 @@ impl Aerarium {
         }
         budget.status = BudgetStatus::Approved;
         set_persistent(&env, &DataKey::Budget(budget_id), &budget);
-        BudgetApproved { budget_id, total: budget.total }.publish(&env);
+        BudgetApproved {
+            budget_id,
+            total: budget.total,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -426,7 +508,13 @@ impl Aerarium {
         to.allocated += amount;
         set_persistent(&env, &DataKey::Line(budget_id, from_code.clone()), &from);
         set_persistent(&env, &DataKey::Line(budget_id, to_code.clone()), &to);
-        BudgetModified { budget_id, from_line: from_code, to_line: to_code, amount }.publish(&env);
+        BudgetModified {
+            budget_id,
+            from_line: from_code,
+            to_line: to_code,
+            amount,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -457,6 +545,40 @@ impl Aerarium {
 
     pub fn get_line(env: Env, budget_id: u64, code: String) -> Option<Line> {
         get_persistent(&env, &DataKey::Line(budget_id, code))
+    }
+
+    /// El fiscalizador cancela un pago que todavía no se ejecutó (solicitado o
+    /// aprobado) y libera lo que tenía reservado en la partida. Sirve sobre todo
+    /// cuando el presupuesto se cerró o venció y ese pago ya no puede salir.
+    pub fn cancel_expense(env: Env, expense_id: u64, reason: String) -> Result<(), Error> {
+        admin(&env).require_auth();
+        if reason.len() == 0 {
+            return Err(Error::JustificationRequired);
+        }
+        let mut expense = load_expense(&env, expense_id)?;
+        if expense.status != ExpenseStatus::Requested && expense.status != ExpenseStatus::Approved {
+            return Err(Error::InvalidExpenseStatus);
+        }
+        let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
+        line.committed -= expense.amount;
+        set_persistent(
+            &env,
+            &DataKey::Line(expense.budget_id, expense.line_code.clone()),
+            &line,
+        );
+
+        expense.status = ExpenseStatus::Rejected;
+        expense.note = reason.clone();
+        expense.updated_at = env.ledger().timestamp();
+        set_persistent(&env, &DataKey::Expense(expense_id), &expense);
+        ExpenseReviewed {
+            expense_id,
+            approved: false,
+            risk_score: expense.risk_score,
+            note: reason,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     // ── Gastos ──
@@ -515,8 +637,15 @@ impl Aerarium {
             updated_at: now,
         };
         set_persistent(&env, &DataKey::Expense(id), &expense);
-        ExpenseRequested { expense_id: id, budget_id, supplier, line_code, amount, invoice_hash }
-            .publish(&env);
+        ExpenseRequested {
+            expense_id: id,
+            budget_id,
+            supplier,
+            line_code,
+            amount,
+            invoice_hash,
+        }
+        .publish(&env);
         Ok(id)
     }
 
@@ -546,14 +675,24 @@ impl Aerarium {
         } else {
             let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
             line.committed -= expense.amount;
-            set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+            set_persistent(
+                &env,
+                &DataKey::Line(expense.budget_id, expense.line_code.clone()),
+                &line,
+            );
             expense.status = ExpenseStatus::Rejected;
         }
         expense.risk_score = risk_score;
         expense.note = note.clone();
         expense.updated_at = env.ledger().timestamp();
         set_persistent(&env, &DataKey::Expense(expense_id), &expense);
-        ExpenseReviewed { expense_id, approved: approve, risk_score, note }.publish(&env);
+        ExpenseReviewed {
+            expense_id,
+            approved: approve,
+            risk_score,
+            note,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -574,14 +713,22 @@ impl Aerarium {
         // El proveedor pudo ser inhabilitado entre la aprobación y el pago.
         require_role(&env, &expense.supplier, Role::Supplier)?;
 
-        let retained = expense.amount * RETENTION_BPS / 10_000;
+        let retained = expense
+            .amount
+            .checked_mul(RETENTION_BPS)
+            .ok_or(Error::InvalidAmount)?
+            / 10_000;
         let paid = expense.amount - retained;
 
         // La retención sigue comprometida en la partida: no se puede volver a gastar.
         let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
         line.committed -= paid;
         line.spent += paid;
-        set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+        set_persistent(
+            &env,
+            &DataKey::Line(expense.budget_id, expense.line_code.clone()),
+            &line,
+        );
 
         expense.status = ExpenseStatus::Executed;
         expense.retained = retained;
@@ -589,7 +736,13 @@ impl Aerarium {
         set_persistent(&env, &DataKey::Expense(expense_id), &expense);
 
         pay(&env, &expense.supplier, paid);
-        ExpenseExecuted { expense_id, supplier: expense.supplier, amount: paid, retained }.publish(&env);
+        ExpenseExecuted {
+            expense_id,
+            supplier: expense.supplier,
+            amount: paid,
+            retained,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -622,7 +775,11 @@ impl Aerarium {
         let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
         line.committed -= amount;
         line.spent += amount;
-        set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+        set_persistent(
+            &env,
+            &DataKey::Line(expense.budget_id, expense.line_code.clone()),
+            &line,
+        );
 
         expense.status = ExpenseStatus::Delivered;
         expense.delivery_hash = Some(delivery_hash.clone());
@@ -632,7 +789,13 @@ impl Aerarium {
         if amount > 0 {
             pay(&env, &expense.supplier, amount);
         }
-        DeliveryConfirmed { expense_id, supplier: expense.supplier, amount, delivery_hash }.publish(&env);
+        DeliveryConfirmed {
+            expense_id,
+            supplier: expense.supplier,
+            amount,
+            delivery_hash,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -650,13 +813,22 @@ impl Aerarium {
         let amount = expense.retained;
         let mut line = load_line(&env, expense.budget_id, &expense.line_code)?;
         line.committed -= amount;
-        set_persistent(&env, &DataKey::Line(expense.budget_id, expense.line_code.clone()), &line);
+        set_persistent(
+            &env,
+            &DataKey::Line(expense.budget_id, expense.line_code.clone()),
+            &line,
+        );
 
         expense.status = ExpenseStatus::Withheld;
         expense.note = reason.clone();
         expense.updated_at = env.ledger().timestamp();
         set_persistent(&env, &DataKey::Expense(expense_id), &expense);
-        RetentionWithheld { expense_id, amount, reason }.publish(&env);
+        RetentionWithheld {
+            expense_id,
+            amount,
+            reason,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -671,8 +843,16 @@ impl Aerarium {
 
     /// Cantidad de presupuestos y gastos creados (los ids van de 1 a n).
     pub fn counts(env: Env) -> (u64, u64) {
-        let budgets: u64 = env.storage().instance().get(&DataKey::NextBudgetId).unwrap();
-        let expenses: u64 = env.storage().instance().get(&DataKey::NextExpenseId).unwrap();
+        let budgets: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::NextBudgetId)
+            .unwrap();
+        let expenses: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::NextExpenseId)
+            .unwrap();
         (budgets - 1, expenses - 1)
     }
 
@@ -699,7 +879,9 @@ fn admin(env: &Env) -> Address {
 fn next_id(env: &Env, key: DataKey) -> u64 {
     let id: u64 = env.storage().instance().get(&key).unwrap();
     env.storage().instance().set(&key, &(id + 1));
-    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
     id
 }
 
@@ -708,7 +890,9 @@ where
     V: soroban_sdk::IntoVal<Env, soroban_sdk::Val>,
 {
     env.storage().persistent().set(key, value);
-    env.storage().persistent().extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 fn get_persistent<V>(env: &Env, key: &DataKey) -> Option<V>
