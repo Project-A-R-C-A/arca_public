@@ -251,8 +251,8 @@ export default function Home() {
           <p className="mx-auto mt-5 max-w-md text-lg text-slate-blue">Capturas reales de la demo en Stellar Testnet. Video en inglés.</p>
         </Reveal>
         <Reveal delay={1} className="mx-auto mt-12 max-w-4xl">
-          <div className="c-card overflow-hidden border border-edge bg-ink-blue p-2 shadow-[0_40px_90px_-50px_rgba(43,11,23,0.7)] sm:p-3">
-            <video controls playsInline preload="metadata" poster="/video/arca-demo-poster.jpg" className="block aspect-video w-full rounded-[12px] bg-black sm:rounded-[16px]">
+          <div className="c-card overflow-hidden border border-edge bg-ink-blue p-3 shadow-[0_40px_90px_-50px_rgba(43,11,23,0.7)]">
+            <video controls playsInline preload="metadata" poster="/video/arca-demo-poster.jpg" className="block aspect-video w-full rounded-[0.5rem_2.25rem_0.5rem_0.5rem] bg-black sm:rounded-[0.75rem_4rem_0.75rem_0.75rem]">
               <source src="/video/arca-demo.mp4" type="video/mp4" />
             </video>
           </div>
