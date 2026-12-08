@@ -175,6 +175,23 @@ export async function withholdRetention(_prev: ActionState, form: FormData): Pro
   }
 }
 
+/** El fiscalizador cancela un gasto solicitado o aprobado y libera su reserva en la partida. */
+export async function cancelExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
+  const id = Number(form.get("expenseId"));
+  const reason = String(form.get("reason") ?? "").trim();
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "ID de gasto inválido." };
+  if (!reason) return { ok: false, message: "Escribí el motivo para cancelar el gasto." };
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "cancel_expense", [sv.u64(id), sv.str(reason)]);
+    updateTag("chain");
+    return { ok: true, message: `Gasto #${id} cancelado: la reserva volvió a la partida.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
 export type VerifyMatch = {
   found: true;
   hash: string;
@@ -395,6 +412,34 @@ export async function revokeActor(_prev: ActionState, form: FormData): Promise<A
     const { hash } = await invoke(signers.fiscalizador(), "revoke_actor", [sv.address(address)]);
     updateTag("chain");
     return { ok: true, message: "Actor inhabilitado: ya no puede recibir ni solicitar pagos.", hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function extendBudgetTtl(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
+  const id = Number(form.get("budgetId"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "ID de presupuesto inválido." };
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "extend_budget_ttl", [sv.u64(id)]);
+    updateTag("chain");
+    return { ok: true, message: `Vigencia (TTL) del presupuesto #${id} extendida.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function extendExpenseTtl(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
+  const id = Number(form.get("expenseId"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "ID de gasto inválido." };
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "extend_expense_ttl", [sv.u64(id)]);
+    updateTag("chain");
+    return { ok: true, message: `Vigencia (TTL) del gasto #${id} extendida.`, hash };
   } catch (err) {
     return fail(err);
   }

@@ -83,6 +83,7 @@ export function statusLabel(status: string, locale: Locale = "es"): string {
 export const EVENT_LABEL: Record<string, string> = {
   actor_registered: "Actor registrado",
   actor_revoked: "Actor inhabilitado",
+  admin_changed: "Cambio de administrador",
   budget_created: "Presupuesto creado",
   budget_approved: "Presupuesto aprobado",
   budget_modified: "Modificación presupuestaria",
@@ -97,6 +98,7 @@ export const EVENT_LABEL: Record<string, string> = {
 export const EVENT_LABEL_EN: Record<string, string> = {
   actor_registered: "Actor registered",
   actor_revoked: "Actor revoked",
+  admin_changed: "Admin handover",
   budget_created: "Budget created",
   budget_approved: "Budget approved",
   budget_modified: "Budget modified",
