@@ -693,3 +693,29 @@ fn retention_overflow_is_an_error_not_a_panic() {
         Err(Ok(Error::InvalidAmount))
     );
 }
+
+#[test]
+fn cancel_requested_expense_releases_reservation_and_rejects_invalid_calls() {
+    let t = setup();
+    let e = &t.env;
+    let id = t.request("5.02.02", 5 * M, 1).unwrap();
+
+    t.client
+        .cancel_expense(&id, &s(e, "Solicitud duplicada"));
+
+    let line = t.client.get_line(&t.budget_id, &s(e, "5.02.02")).unwrap();
+    assert_eq!(line.committed, 0);
+
+    let exp = t.client.get_expense(&id).unwrap();
+    assert_eq!(exp.status, ExpenseStatus::Rejected);
+    assert_eq!(exp.note, s(e, "Solicitud duplicada"));
+
+    assert_eq!(
+        t.client.try_cancel_expense(&id, &s(e, "otra vez")),
+        Err(Ok(Error::InvalidExpenseStatus))
+    );
+    assert_eq!(
+        t.client.try_cancel_expense(&999, &s(e, "no existe")),
+        Err(Ok(Error::ExpenseNotFound))
+    );
+}
