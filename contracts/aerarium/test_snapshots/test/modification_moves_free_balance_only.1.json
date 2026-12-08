@@ -801,6 +801,12 @@
                   },
                   {
                     "key": {
+                      "symbol": "delivery_hash"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
                       "symbol": "description"
                     },
                     "val": {
@@ -845,6 +851,14 @@
                     },
                     "val": {
                       "u64": "1735689600"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "retained"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {

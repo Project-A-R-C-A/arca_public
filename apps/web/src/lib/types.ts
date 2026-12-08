@@ -1,6 +1,7 @@
 export type Role = "Authority" | "Institution" | "Supplier" | "Admin";
 export type BudgetStatus = "Draft" | "Approved" | "Closed";
-export type ExpenseStatus = "Requested" | "Approved" | "Rejected" | "Executed";
+/** Executed: pagado con la retención pendiente. Delivered: acta firmada. Withheld: retención denegada. */
+export type ExpenseStatus = "Requested" | "Approved" | "Rejected" | "Executed" | "Delivered" | "Withheld";
 
 export interface Actor {
   address: string;
@@ -41,6 +42,10 @@ export interface Expense {
   status: ExpenseStatus;
   riskScore: number;
   note: string;
+  /** Monto retenido al pagar hasta el acta de recepción (10 %). */
+  retained: number;
+  /** SHA-256 del acta de recepción, si ya se firmó. */
+  deliveryHash: string | null;
   requestedAt: number;
   updatedAt: number;
 }

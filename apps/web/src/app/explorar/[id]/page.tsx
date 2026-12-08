@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ActorName, Card, LineBar, Loading, RiskBadge, Stat, StatusBadge, TxLink } from "@/components/ui";
+import { ActorName, Card, LineBar, Loading, Stat, StatusBadge, TxLink } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
-import { EVENT_LABEL, addrUrl, crcShort, fmtDate } from "@/lib/format";
+import { EVENT_LABEL, addrUrl, crcShort, fmtDate, publicStatus } from "@/lib/format";
 import type { ChainEvent, ChainState } from "@/lib/types";
 
 function describe(e: ChainEvent, s: ChainState): string {
@@ -22,9 +22,15 @@ function describe(e: ChainEvent, s: ChainState): string {
     case "expense_requested":
       return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} a ${who(d.supplier)} · ${d.line_code}`;
     case "expense_reviewed":
-      return `#${e.ref} ${d.approved ? "aprobado" : "rechazado"} · riesgo ${d.risk_score}/100${d.note ? ` · «${d.note}»` : ""}`;
+      return `#${e.ref} ${d.approved ? "autorizado" : "rechazado"}`;
     case "expense_executed":
-      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} pagados a ${who(d.supplier ?? d.party)}`;
+      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} pagados a ${who(d.supplier ?? d.party)}${
+        Number(d.retained) > 0 ? ` · ${crcShort(Number(d.retained) / 1e7)} retenidos hasta el acta` : ""
+      }`;
+    case "delivery_confirmed":
+      return `#${e.ref} · entrega recibida · ${crcShort(Number(d.amount) / 1e7)} de retención liberados a ${who(d.party)}`;
+    case "retention_withheld":
+      return `#${e.ref} · ${crcShort(Number(d.amount) / 1e7)} vuelven a la partida · «${d.reason}»`;
     default:
       return "";
   }
@@ -39,7 +45,8 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
   const expenses = s.expenses.filter((e) => e.budgetId === b.id);
   const expenseIds = new Set(expenses.map((e) => String(e.id)));
   const timeline = s.events.filter((e) =>
-    e.kind.startsWith("budget_") ? e.ref === String(b.id) : e.kind.startsWith("expense_") && expenseIds.has(e.ref),
+    e.kind.startsWith("budget_") ? e.ref === String(b.id) : (e.kind.startsWith("expense_") || e.kind === "delivery_confirmed" || e.kind === "retention_withheld") &&
+          expenseIds.has(e.ref),
   );
   const spent = b.lines.reduce((a, l) => a + l.spent, 0);
   const committed = b.lines.reduce((a, l) => a + l.committed, 0);
@@ -61,7 +68,7 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="grid gap-4 sm:grid-cols-4">
         <Stat label="Total" value={crcShort(b.total)} />
         <Stat label="Pagado" value={crcShort(spent)} />
-        <Stat label="Reservado" value={crcShort(committed)} hint="solicitudes pendientes o aprobadas" />
+        <Stat label="Reservado" value={crcShort(committed)} hint="pagos en curso" />
         <Stat label="Disponible" value={crcShort(b.total - spent - committed)} />
       </div>
 
@@ -72,7 +79,7 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
             {b.lines.map((l) => <LineBar key={l.code} line={l} />)}
           </div>
           <p className="mt-6 text-xs text-muted">
-            Mover saldo entre partidas requiere una modificación firmada por el fiscalizador.{" "}
+            Las reglas de este presupuesto viven en el contrato: nadie puede cambiarlas sin dejar registro.{" "}
             <a className="text-brand hover:underline" href={addrUrl(s.contractId)} target="_blank" rel="noreferrer">Ver el contrato ↗</a>
           </p>
         </Card>
@@ -113,12 +120,12 @@ async function BudgetDetail({ params }: { params: Promise<{ id: string }> }) {
                 <p className="text-xs text-muted">
                   {s.actors[e.supplier]?.name} · {e.lineCode} · factura {e.invoiceHash.slice(0, 12)}…
                 </p>
-                {e.note && <p className="mt-1 text-xs text-muted">Nota del fiscalizador: «{e.note}»</p>}
               </div>
               <div className="flex items-center gap-3">
                 <span className="tabular-nums text-sm">{crcShort(e.amount)}</span>
-                {e.status !== "Requested" && <RiskBadge score={e.riskScore} />}
-                <StatusBadge status={e.status} />
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${publicStatus(e.status).className}`}>
+                  {publicStatus(e.status).label}
+                </span>
               </div>
             </li>
           ))}

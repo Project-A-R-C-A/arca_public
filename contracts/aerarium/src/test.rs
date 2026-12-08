@@ -104,10 +104,12 @@ fn full_cycle_pays_supplier_and_consumes_line() {
     t.client.review_expense(&id, &true, &12, &s(e, ""));
     t.client.execute_expense(&t.muni, &id);
 
-    assert_eq!(t.token.balance(&t.supplier), 25 * M);
+    // Se paga el 90 %; el 10 % queda retenido y comprometido en la partida.
+    assert_eq!(t.token.balance(&t.supplier), 22_500_000);
     let line = t.client.get_line(&t.budget_id, &s(e, "5.02.02")).unwrap();
-    assert_eq!((line.spent, line.committed, line.available()), (25 * M, 0, 55 * M));
-    assert_eq!(t.client.get_expense(&id).unwrap().status, ExpenseStatus::Executed);
+    assert_eq!((line.spent, line.committed, line.available()), (22_500_000, 2_500_000, 55 * M));
+    let exp = t.client.get_expense(&id).unwrap();
+    assert_eq!((exp.status, exp.retained), (ExpenseStatus::Executed, 2_500_000));
     assert_eq!(t.client.invoice_used(&invoice(e, 1)), Some(id));
     assert_eq!(t.client.counts(), (1, 1));
 }
@@ -244,6 +246,7 @@ fn close_reports_burned_units() {
     let id = t.request("5.02.02", 25 * M, 1).unwrap();
     t.client.review_expense(&id, &true, &10, &s(e, ""));
     t.client.execute_expense(&t.muni, &id);
+    // La retención pendiente no se quema: sigue comprometida.
     assert_eq!(t.client.close_budget(&t.budget_id), 75 * M);
     assert_eq!(t.client.get_budget(&t.budget_id).unwrap().status, BudgetStatus::Closed);
 }
@@ -263,4 +266,92 @@ fn only_admin_registers_actors() {
         &s(&env, "y"),
     );
     assert!(r.is_err());
+}
+
+impl<'a> Setup<'a> {
+    /// Solicita, aprueba y paga un gasto. Devuelve su id.
+    fn paid(&self, amount: i128, inv: u8) -> u64 {
+        let id = self.request("5.02.02", amount, inv).unwrap();
+        self.client.review_expense(&id, &true, &10, &s(&self.env, ""));
+        self.client.execute_expense(&self.muni, &id);
+        id
+    }
+}
+
+#[test]
+fn delivery_act_releases_retention() {
+    let t = setup();
+    let e = &t.env;
+    let id = t.paid(25 * M, 1);
+    t.client.confirm_delivery(&t.muni, &id, &invoice(e, 50));
+
+    assert_eq!(t.token.balance(&t.supplier), 25 * M);
+    let line = t.client.get_line(&t.budget_id, &s(e, "5.02.02")).unwrap();
+    assert_eq!((line.spent, line.committed), (25 * M, 0));
+    let exp = t.client.get_expense(&id).unwrap();
+    assert_eq!(exp.status, ExpenseStatus::Delivered);
+    assert_eq!(exp.delivery_hash, Some(invoice(e, 50)));
+    // El acta queda registrada y no se puede volver a usar.
+    assert_eq!(t.client.invoice_used(&invoice(e, 50)), Some(id));
+    assert_eq!(
+        t.client.try_confirm_delivery(&t.muni, &id, &invoice(e, 51)),
+        Err(Ok(Error::InvalidExpenseStatus))
+    );
+}
+
+#[test]
+fn delivery_act_cannot_be_reused_or_signed_by_others() {
+    let t = setup();
+    let e = &t.env;
+    let a = t.paid(10 * M, 1);
+    let b = t.paid(10 * M, 2);
+    t.client.confirm_delivery(&t.muni, &a, &invoice(e, 50));
+    assert_eq!(
+        t.client.try_confirm_delivery(&t.muni, &b, &invoice(e, 50)),
+        Err(Ok(Error::InvoiceAlreadyUsed))
+    );
+    // Una factura ya usada tampoco sirve como acta.
+    assert_eq!(
+        t.client.try_confirm_delivery(&t.muni, &b, &invoice(e, 1)),
+        Err(Ok(Error::InvoiceAlreadyUsed))
+    );
+
+    let other = Address::generate(e);
+    t.client.register_actor(&other, &Role::Institution, &s(e, "Otra muni"), &s(e, "3-014-000000"));
+    assert_eq!(
+        t.client.try_confirm_delivery(&other, &b, &invoice(e, 60)),
+        Err(Ok(Error::NotAuthorized))
+    );
+}
+
+#[test]
+fn unpaid_expense_has_no_delivery() {
+    let t = setup();
+    let id = t.request("5.02.02", M, 1).unwrap();
+    assert_eq!(
+        t.client.try_confirm_delivery(&t.muni, &id, &invoice(&t.env, 50)),
+        Err(Ok(Error::InvalidExpenseStatus))
+    );
+}
+
+#[test]
+fn withheld_retention_returns_to_line() {
+    let t = setup();
+    let e = &t.env;
+    let id = t.paid(20 * M, 1);
+    assert_eq!(
+        t.client.try_withhold_retention(&id, &s(e, "")),
+        Err(Ok(Error::JustificationRequiredToWithhold))
+    );
+    t.client.withhold_retention(&id, &s(e, "Obra incompleta según inspección"));
+
+    assert_eq!(t.token.balance(&t.supplier), 18 * M);
+    let line = t.client.get_line(&t.budget_id, &s(e, "5.02.02")).unwrap();
+    assert_eq!((line.spent, line.committed, line.available()), (18 * M, 0, 62 * M));
+    let exp = t.client.get_expense(&id).unwrap();
+    assert_eq!(exp.status, ExpenseStatus::Withheld);
+    assert_eq!(
+        t.client.try_confirm_delivery(&t.muni, &id, &invoice(e, 50)),
+        Err(Ok(Error::InvalidExpenseStatus))
+    );
 }

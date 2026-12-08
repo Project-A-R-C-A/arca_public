@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActorName, Card, Loading, PageHeader, RiskBadge, StatusBadge } from "@/components/ui";
+import { ActorName, Card, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
-import { crcShort, fmtDate, pct } from "@/lib/format";
+import { crcShort, fmtDate, pct, publicStatus, txUrl } from "@/lib/format";
 
 async function Explorer() {
   const s = await liveChainState();
   const payments = [...s.expenses].sort((a, b) => b.id - a.id);
+  const paidTx = new Map(s.events.filter((e) => e.kind === "expense_executed").map((e) => [e.ref, e.txHash]));
   return (
     <div className="space-y-10">
       <div className="grid gap-4 md:grid-cols-2">
@@ -37,7 +38,8 @@ async function Explorer() {
       </div>
 
       <Card>
-        <h2 className="font-semibold text-ink">Todas las solicitudes de pago</h2>
+        <h2 className="font-semibold text-ink">Todos los pagos</h2>
+        <p className="text-sm text-muted">Cada pago tiene su transacción en Stellar: tocá el monto para verla.</p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-muted">
@@ -46,9 +48,9 @@ async function Explorer() {
                 <th className="py-2 pr-4">Fecha</th>
                 <th className="py-2 pr-4">Institución</th>
                 <th className="py-2 pr-4">Proveedor</th>
+                <th className="py-2 pr-4">Partida</th>
                 <th className="py-2 pr-4">Objeto</th>
                 <th className="py-2 pr-4 text-right">Monto</th>
-                <th className="py-2 pr-4">Riesgo</th>
                 <th className="py-2">Estado</th>
               </tr>
             </thead>
@@ -61,10 +63,22 @@ async function Explorer() {
                     <td className="py-2 pr-4 whitespace-nowrap text-muted">{fmtDate(e.requestedAt)}</td>
                     <td className="py-2 pr-4">{s.actors[inst]?.name}</td>
                     <td className="py-2 pr-4"><ActorName actor={s.actors[e.supplier]} address={e.supplier} /></td>
+                    <td className="py-2 pr-4 text-muted">{e.lineCode}</td>
                     <td className="py-2 pr-4">{e.description}</td>
-                    <td className="py-2 pr-4 text-right tabular-nums">{crcShort(e.amount)}</td>
-                    <td className="py-2 pr-4">{e.status === "Requested" ? <span className="text-muted">—</span> : <RiskBadge score={e.riskScore} />}</td>
-                    <td className="py-2"><StatusBadge status={e.status} /></td>
+                    <td className="py-2 pr-4 text-right tabular-nums">
+                      {paidTx.get(String(e.id)) ? (
+                        <a className="hover:text-brand" href={txUrl(paidTx.get(String(e.id))!)} target="_blank" rel="noreferrer">
+                          {crcShort(e.amount)} ↗
+                        </a>
+                      ) : (
+                        crcShort(e.amount)
+                      )}
+                    </td>
+                    <td className="py-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${publicStatus(e.status).className}`}>
+                        {publicStatus(e.status).label}
+                      </span>
+                    </td>
                   </tr>
                 );
               })}

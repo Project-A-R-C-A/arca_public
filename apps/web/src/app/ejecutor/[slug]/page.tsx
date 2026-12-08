@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ExecuteForm, RequestForm } from "@/components/action-forms";
+import { DeliveryForm, ExecuteForm, RequestForm } from "@/components/action-forms";
 import { Card, LineBar, Loading, RiskBadge, StatusBadge } from "@/components/ui";
 import { EXECUTORS, liveChainState, isExecutor } from "@/lib/chain";
 import { crcShort, fmtDate } from "@/lib/format";
@@ -73,6 +73,9 @@ async function Executor({ params }: { params: Promise<{ slug: string }> }) {
 
       <Card>
         <h2 className="font-semibold text-ink">Mis solicitudes</h2>
+        <p className="text-sm text-muted">
+          Al pagar, el contrato entrega el 90 % y retiene el 10 %. La retención se libera cuando firmás el acta de recepción.
+        </p>
         <ul className="mt-3 divide-y divide-line">
           {mine.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -87,6 +90,7 @@ async function Executor({ params }: { params: Promise<{ slug: string }> }) {
                 <StatusBadge status={e.status} />
                 {e.status === "Approved" && <ExecuteForm executor={slug} expenseId={e.id} />}
               </div>
+              {e.status === "Executed" && <DeliveryForm executor={slug} expenseId={e.id} retained={e.retained} />}
             </li>
           ))}
         </ul>

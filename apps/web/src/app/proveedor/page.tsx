@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { Card, Loading, PageHeader, StatusBadge, TxLink } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
-import { addrUrl, crcShort, fmtDate, shortAddr } from "@/lib/format";
+import { addrUrl, crcShort, fmtDate, paidAmount, shortAddr } from "@/lib/format";
 
 async function Suppliers() {
   const s = await liveChainState();
@@ -36,10 +36,15 @@ async function Suppliers() {
                 <li key={e.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <div>
                     <p className="text-ink">{e.description}</p>
-                    <p className="text-xs text-muted">{fmtDate(e.updatedAt)}</p>
+                    <p className="text-xs text-muted">
+                      {fmtDate(e.updatedAt)}
+                      {e.status === "Executed" && ` · ${crcShort(e.retained)} retenidos hasta el acta de recepción`}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums">{crcShort(e.amount)}</span>
+                    <span className="tabular-nums" title={`Solicitado ${crcShort(e.amount)}`}>
+                      {crcShort(paidAmount(e) || e.amount)}
+                    </span>
                     <StatusBadge status={e.status} />
                     {paidTx.get(String(e.id)) && <TxLink hash={paidTx.get(String(e.id))} label="comprobante" />}
                   </div>
