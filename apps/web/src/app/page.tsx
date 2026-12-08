@@ -1,87 +1,142 @@
 import { Suspense } from "react";
 
-import { ButtonLink, Card, Loading, Stat } from "@/components/ui";
-import { liveChainState } from "@/lib/chain";
-import { crcShort } from "@/lib/format";
+import { DemoPanel } from "@/components/demo-panel";
+import { Card, LineBar, Loading } from "@/components/ui";
+import { dep, liveChainState } from "@/lib/chain";
+import { demoBudget } from "@/lib/demo";
+import { addrUrl, crcShort, fmtDate, paidAmount, txUrl } from "@/lib/format";
 
-async function LiveStats() {
+/** Las reglas del fondo tal como están guardadas en el contrato ahora mismo. */
+async function FundRules() {
   const s = await liveChainState();
-  const total = s.budgets.reduce((a, b) => a + b.total, 0);
-  const paid = s.expenses.filter((e) => e.status === "Executed").reduce((a, e) => a + e.amount, 0);
-  const blocked = s.expenses.filter((e) => e.status === "Rejected").length;
+  const b = demoBudget(s);
+  if (!b) return <p className="text-sm text-muted">El presupuesto de la demo no está desplegado.</p>;
+  const suppliers = Object.values(s.actors).filter((a) => a.role === "Supplier" && a.active);
   return (
-    <div className="grid gap-4 sm:grid-cols-4">
-      <Stat label="Presupuesto bajo control" value={crcShort(total)} hint={`${s.budgets.length} presupuestos`} />
-      <Stat label="Pagado a proveedores" value={crcShort(paid)} hint="con su transacción en Stellar" />
-      <Stat label="Solicitudes registradas" value={String(s.expenses.length)} />
-      <Stat label="Gastos detenidos" value={String(blocked)} hint="por la revisión con riesgo" />
+    <div className="space-y-5">
+      <div>
+        <p className="text-xs text-muted">
+          {s.actors[b.createdBy]?.name} → {s.actors[b.institution]?.name}
+        </p>
+        <p className="text-lg font-medium text-ink">{b.name} · {crcShort(b.total)}</p>
+        <p className="text-sm text-muted">Se puede usar hasta el {fmtDate(b.expiresAt)}</p>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-medium text-ink">En qué se puede gastar</p>
+        <div className="space-y-4">
+          {b.lines.map((l) => <LineBar key={l.code} line={l} />)}
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-medium text-ink">A quién se le puede pagar</p>
+        <ul className="flex flex-wrap gap-2 text-sm">
+          {suppliers.map((a) => (
+            <li key={a.address} className="rounded-full bg-paper px-3 py-1 text-ink ring-1 ring-line">{a.name}</li>
+          ))}
+        </ul>
+      </div>
+      <a href={addrUrl(dep.contractId)} target="_blank" rel="noreferrer" className="inline-block text-sm text-brand underline">
+        Ver estas reglas en el contrato de Stellar
+      </a>
     </div>
   );
 }
 
-const STEPS = [
-  ["1. Presupuesto en partidas", "El financiador crea el presupuesto con sus partidas, montos y vencimiento. El fiscalizador lo aprueba."],
-  ["2. Solicitud con factura", "El ejecutor pide un pago a un proveedor contra una partida. Se registra la huella de la factura."],
-  ["3. Control preventivo", "El contrato rechaza el pago si falta saldo, el proveedor no está autorizado, el presupuesto venció o la factura se repite."],
-  ["4. Riesgo con IA", "Cada solicitud recibe un puntaje. Si el riesgo es alto, aprobar exige una justificación que queda en la cadena."],
-  ["5. Pago en Stellar", "El contrato le paga al proveedor con un activo de Stellar. Cualquiera puede verificar la transacción."],
-];
+/** Lo que cualquier persona puede comprobar sin pedirle nada a la institución. */
+async function PublicTrail() {
+  const s = await liveChainState();
+  const paid = s.events
+    .filter((e) => e.kind === "expense_executed")
+    .toReversed()
+    .slice(0, 6)
+    .map((e) => ({ e, x: s.expenses.find((x) => String(x.id) === e.ref) }));
+  const total = s.expenses.reduce((a, e) => a + paidAmount(e), 0);
+  return (
+    <div>
+      <p className="text-sm text-muted">
+        {crcShort(total)} pagados en {s.expenses.filter((e) => paidAmount(e) > 0).length} pagos. Cada uno tiene su transacción.
+      </p>
+      <ul className="mt-3 divide-y divide-line text-sm">
+        {paid.map(({ e, x }) => (
+          <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+            <span>
+              <span className="text-ink">{x?.description ?? `Gasto #${e.ref}`}</span>
+              <span className="block text-xs text-muted">
+                {s.actors[x?.supplier ?? ""]?.name} · {x?.lineCode} · {fmtDate(e.closedAt)}
+              </span>
+            </span>
+            <a href={txUrl(e.txHash)} target="_blank" rel="noreferrer" className="tabular-nums text-ink hover:text-brand">
+              {crcShort(Number(e.data.amount) / 1e7)} ↗
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
-const CUSTOMERS = [
-  ["Cooperación internacional", "Fondos de donantes que se ejecutan por medio de ONG o gobiernos locales."],
-  ["Fundaciones y ONG", "Demostrarle al donante que cada colón se usó como se prometió."],
-  ["Gobiernos locales", "Transferencias con fin específico, con la liquidación ya hecha."],
-  ["Entes que transfieren fondos", "Hacienda, fideicomisos y programas sociales que supervisan a cientos de ejecutores."],
-  ["Órganos de control", "Alertas antes del pago en lugar de auditorías meses después."],
-  ["Ciudadanía", "Explorador público para seguir el dinero, sin registrarse."],
+const NEXT = [
+  "Revisión de riesgo con IA antes de aprobar",
+  "Retención del 10 % hasta el acta de recepción",
+  "Paneles por rol: financiador, institución, órgano de control y proveedor",
+  "Reportes por partida y proveedor con descarga",
+  "Firma con la wallet de cada institución",
 ];
 
 export default function Home() {
   return (
-    <div className="space-y-14">
+    <div className="space-y-12">
       <section className="max-w-3xl">
-        <p className="text-sm font-semibold uppercase tracking-wider text-brand">Presupuestos programables sobre Stellar</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-brand">El problema</p>
         <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl">
-          El dinero entregado para un fin solo puede gastarse en ese fin.
+          El dinero público se controla después de gastarlo.
         </h1>
         <p className="mt-4 text-lg text-muted">
-          Aerarium ata cada colón a una partida, un plazo y proveedores autorizados. El contrato bloquea lo que rompe las reglas, la IA
-          marca lo que hay que revisar y cualquier persona puede verificar el pago en la cadena.
+          Un fondo se transfiere con un fin, pero quién lo recibe puede gastarlo en otra cosa, pagarle a quien quiera o cobrar dos
+          veces la misma factura. El desvío aparece meses después, en la liquidación, cuando el dinero ya no está.
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <ButtonLink href="/explorar">Seguir el dinero</ButtonLink>
-          <ButtonLink href="/fiscalizador" variant="ghost">Entrar como fiscalizador</ButtonLink>
-          <ButtonLink href="/ejecutor/muni" variant="ghost">Entrar como municipalidad</ButtonLink>
-        </div>
+        <p className="mt-4 text-lg text-ink">
+          <span className="font-semibold">Arca</span> pasa el control de después a antes. Las reglas del fondo viven en un
+          contrato de Stellar: el dinero solo sale si las cumple, va directo al proveedor y el pago queda público.
+        </p>
+        <p className="mt-3 text-sm text-muted">
+          Seguir el dinero no basta: Arca impide el pago indebido antes de que ocurra. Si un pago rompe una regla, la transacción no
+          existe.
+        </p>
       </section>
 
-      <Suspense fallback={<Loading />}>
-        <LiveStats />
-      </Suspense>
-
-      <section>
-        <h2 className="text-xl font-semibold text-ink">Cómo funciona</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-5">
-          {STEPS.map(([t, d]) => (
-            <Card key={t}>
-              <p className="font-medium text-ink">{t}</p>
-              <p className="mt-2 text-sm text-muted">{d}</p>
-            </Card>
-          ))}
-        </div>
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">1 · Las reglas del fondo</p>
+          <div className="mt-3">
+            <Suspense fallback={<Loading />}>
+              <FundRules />
+            </Suspense>
+          </div>
+        </Card>
+        <Card>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">2 · Intentá pagar</p>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            Sos la municipalidad. Elegí un pago: cada intento va de verdad al contrato en Stellar Testnet.
+          </p>
+          <DemoPanel />
+        </Card>
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold text-ink">Para quién es</h2>
-        <p className="mt-1 text-muted">Para cualquiera que entrega dinero con condiciones o tiene que rendir cuentas de él.</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {CUSTOMERS.map(([t, d]) => (
-            <Card key={t}>
-              <p className="font-medium text-ink">{t}</p>
-              <p className="mt-1 text-sm text-muted">{d}</p>
-            </Card>
-          ))}
-        </div>
+        <Card>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">3 · La prueba es pública</p>
+          <Suspense fallback={<Loading />}>
+            <PublicTrail />
+          </Suspense>
+        </Card>
+      </section>
+
+      <section className="max-w-3xl text-sm text-muted">
+        <p className="font-medium text-ink">Lo que sigue en los sprints</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {NEXT.map((n) => <li key={n}>{n}</li>)}
+        </ul>
       </section>
     </div>
   );

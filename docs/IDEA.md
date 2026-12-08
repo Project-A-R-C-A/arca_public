@@ -1,8 +1,8 @@
-# Aerarium: la idea
+# Arca: la idea
 
 ## En una frase
 
-Aerarium es una plataforma para manejar **dinero de otros con reglas que se cumplen solas**. Cada colón que se asigna queda atado a un propósito, una partida, un plazo y una lista de proveedores autorizados. El pago solo sale si se cumplen las reglas, una IA marca lo que conviene revisar y cualquier persona puede verificar el recorrido en Stellar.
+Arca es una plataforma para manejar **dinero de otros con reglas que se cumplen solas**. Cada colón que se asigna queda atado a un propósito, una partida, un plazo y una lista de proveedores autorizados. El pago solo sale si se cumplen las reglas, una IA marca lo que conviene revisar y cualquier persona puede verificar el recorrido en Stellar.
 
 ## El problema (no es solo de la Contraloría)
 
@@ -30,7 +30,7 @@ Un protocolo de **presupuestos programables** sobre Stellar, con cuatro piezas:
 
 ## Clientes: quién tiene el problema y quién paga
 
-| Segmento | Su dolor | Qué usa de Aerarium | ¿Paga? |
+| Segmento | Su dolor | Qué usa de Arca | ¿Paga? |
 |---|---|---|---|
 | **Cooperación internacional y multilaterales** (BID, Unión Europea, GIZ, embajadas, fondos climáticos) | Donan millones y reciben informes de ejecución tarde y poco verificables. El riesgo reputacional es alto. | Fondos atados a partidas, pagos directos a proveedores, reporte en tiempo real | **Sí: cliente comprador inicial** |
 | **Fundaciones, ONG y RSE corporativa** | Tienen que demostrar a sus donantes que el dinero se usó como se prometió. | Lo mismo, a menor escala; certificado verificable de ejecución | Sí (SaaS) |
