@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { ExecuteForm, RequestForm } from "@/components/action-forms";
 import { Card, LineBar, Loading, RiskBadge, StatusBadge } from "@/components/ui";
-import { EXECUTORS, getChainState, isExecutor } from "@/lib/chain";
+import { EXECUTORS, liveChainState, isExecutor } from "@/lib/chain";
 import { crcShort, fmtDate } from "@/lib/format";
 
 export function generateStaticParams() {
@@ -13,13 +13,14 @@ export function generateStaticParams() {
 async function Executor({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!isExecutor(slug)) notFound();
-  const s = await getChainState();
+  const s = await liveChainState();
   const me = EXECUTORS[slug].address;
   const actor = s.actors[me];
   const budgets = s.budgets.filter((b) => b.institution === me);
   const mine = s.expenses.filter((e) => budgets.some((b) => b.id === e.budgetId)).sort((a, b) => b.id - a.id);
+  const executable = budgets.filter((b) => b.status === "Approved");
   const suppliers = Object.values(s.actors)
-    .filter((a) => a.role === "Supplier")
+    .filter((a) => a.role === "Supplier" && a.active)
     .map((a) => ({ address: a.address, name: a.name }));
 
   return (
@@ -58,11 +59,15 @@ async function Executor({ params }: { params: Promise<{ slug: string }> }) {
           <p className="mb-4 text-sm text-muted">
             Probá el control preventivo: un monto mayor al disponible, una partida inexistente o la misma factura dos veces.
           </p>
-          <RequestForm
-            executor={slug}
-            budgets={budgets.map((b) => ({ id: b.id, name: b.name, lines: b.lines.map((l) => ({ code: l.code, available: l.available })) }))}
-            suppliers={suppliers}
-          />
+          {executable.length === 0 ? (
+            <p className="text-sm text-muted">No hay presupuestos aprobados para ejecutar. Un borrador necesita la aprobación del fiscalizador.</p>
+          ) : (
+            <RequestForm
+              executor={slug}
+              budgets={executable.map((b) => ({ id: b.id, name: b.name, lines: b.lines.map((l) => ({ code: l.code, available: l.available })) }))}
+              suppliers={suppliers}
+            />
+          )}
         </Card>
       </div>
 

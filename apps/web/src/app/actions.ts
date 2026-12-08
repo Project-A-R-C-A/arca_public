@@ -2,7 +2,19 @@
 
 import { updateTag } from "next/cache";
 
-import { ContractError, getChainState, invoke, isExecutor, signers, sv } from "@/lib/chain";
+import { StrKey } from "@stellar/stellar-sdk";
+
+import {
+  ContractError,
+  createSupplierAccount,
+  depositToTreasury,
+  getChainState,
+  invoke,
+  isExecutor,
+  isFunder,
+  signers,
+  sv,
+} from "@/lib/chain";
 import { scoreExpense } from "@/lib/risk";
 
 export type ActionState = { ok: boolean; message: string; hash?: string } | null;
@@ -94,6 +106,167 @@ export async function executeExpense(_prev: ActionState, form: FormData): Promis
     const { hash } = await invoke(kp, "execute_expense", [sv.address(kp.publicKey()), sv.u64(id)]);
     updateTag("chain");
     return { ok: true, message: `Pago del gasto #${id} ejecutado en Stellar.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+const colonesFrom = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace(/[^\d.]/g, ""));
+
+// ───────────── Financiador ─────────────
+
+/** El financiador crea un presupuesto en borrador con sus partidas. */
+export async function createBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const slug = String(form.get("funder"));
+  const institution = String(form.get("institution") ?? "");
+  const name = String(form.get("name") ?? "").trim();
+  const fiscalYear = Number(form.get("fiscalYear"));
+  const expires = String(form.get("expiresAt") ?? "");
+  const total = colonesFrom(form.get("total"));
+  const codes = form.getAll("lineCode").map((v) => String(v).trim());
+  const amounts = form.getAll("lineAmount").map(colonesFrom);
+  const lines = codes
+    .map((code, i) => ({ code, amount: amounts[i] ?? 0 }))
+    .filter((l) => l.code || l.amount);
+
+  if (!isFunder(slug)) return { ok: false, message: "Financiador desconocido." };
+  if (!institution) return { ok: false, message: "Elegí la institución que va a ejecutar el presupuesto." };
+  if (!name) return { ok: false, message: "Poné un nombre al presupuesto." };
+  if (!(fiscalYear >= 2000 && fiscalYear <= 2100)) return { ok: false, message: "Año fiscal inválido." };
+  if (!(total > 0)) return { ok: false, message: "El total debe ser mayor a cero." };
+  if (!lines.length) return { ok: false, message: "Agregá al menos una partida." };
+  if (lines.some((l) => !l.code || !(l.amount > 0))) {
+    return { ok: false, message: "Cada partida necesita un código y un monto mayor a cero." };
+  }
+  // Fin del día elegido, hora de Costa Rica (UTC-6, sin horario de verano).
+  const expiresAt = Math.floor(new Date(`${expires}T23:59:59-06:00`).getTime() / 1000);
+  if (!Number.isFinite(expiresAt)) return { ok: false, message: "Elegí la fecha de vencimiento." };
+
+  try {
+    const kp = signers.funder(slug);
+    const { hash, value } = await invoke(kp, "create_budget", [
+      sv.address(kp.publicKey()),
+      sv.address(institution),
+      sv.str(name),
+      sv.u32(fiscalYear),
+      sv.colones(total),
+      sv.u64(expiresAt),
+      sv.lines(lines),
+    ]);
+    updateTag("chain");
+    return { ok: true, message: `Presupuesto #${value} creado en borrador. Falta que el fiscalizador lo apruebe.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Simula el depósito del financiador en la tesorería del contrato. */
+export async function depositTreasury(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const amount = colonesFrom(form.get("amount"));
+  if (!(amount > 0) || amount > 1_000_000_000) {
+    return { ok: false, message: "El depósito debe ser mayor a cero y de hasta ₡1 000M." };
+  }
+  try {
+    const { hash } = await depositToTreasury(amount);
+    updateTag("chain");
+    return { ok: true, message: "Depósito acreditado en la tesorería del contrato.", hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ───────────── Fiscalizador: presupuestos ─────────────
+
+export async function approveBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = Number(form.get("budgetId"));
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "approve_budget", [sv.u64(id)]);
+    updateTag("chain");
+    return { ok: true, message: `Presupuesto #${id} aprobado: ya se puede ejecutar.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Modificación presupuestaria: mover saldo libre de una partida a otra. */
+export async function modifyBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = Number(form.get("budgetId"));
+  const from = String(form.get("fromCode") ?? "");
+  const to = String(form.get("toCode") ?? "");
+  const amount = colonesFrom(form.get("amount"));
+  if (!from || !to || from === to) return { ok: false, message: "Elegí dos partidas distintas." };
+  if (!(amount > 0)) return { ok: false, message: "El monto debe ser mayor a cero." };
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "modify_budget", [
+      sv.u64(id),
+      sv.str(from),
+      sv.str(to),
+      sv.colones(amount),
+    ]);
+    updateTag("chain");
+    return { ok: true, message: `Se movieron fondos de ${from} a ${to}.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function closeBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = Number(form.get("budgetId"));
+  try {
+    const { hash, value } = await invoke(signers.fiscalizador(), "close_budget", [sv.u64(id)]);
+    updateTag("chain");
+    const burned = Number(value) / 10_000_000;
+    return {
+      ok: true,
+      message: `Presupuesto #${id} cerrado. Sin ejecutar: ₡${burned.toLocaleString("es-CR")}.`,
+      hash,
+    };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ───────────── Fiscalizador: actores ─────────────
+
+const ROLES = ["Authority", "Institution", "Supplier"] as const;
+
+export async function registerActor(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const role = String(form.get("role")) as (typeof ROLES)[number];
+  const name = String(form.get("name") ?? "").trim();
+  const legalId = String(form.get("legalId") ?? "").trim();
+  const generate = form.get("generate") === "on";
+  let address = String(form.get("address") ?? "").trim();
+
+  if (!ROLES.includes(role)) return { ok: false, message: "Rol inválido." };
+  if (!name || !legalId) return { ok: false, message: "Nombre y cédula jurídica son obligatorios." };
+  if (generate && role !== "Supplier") {
+    return { ok: false, message: "Solo se generan cuentas de prueba para proveedores." };
+  }
+  if (!generate && !StrKey.isValidEd25519PublicKey(address)) {
+    return { ok: false, message: "La dirección debe ser una cuenta de Stellar (empieza con G)." };
+  }
+
+  try {
+    if (generate) address = await createSupplierAccount();
+    const { hash } = await invoke(signers.fiscalizador(), "register_actor", [
+      sv.address(address),
+      sv.role(role),
+      sv.str(name),
+      sv.str(legalId),
+    ]);
+    updateTag("chain");
+    return { ok: true, message: `${name} quedó registrado.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function revokeActor(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const address = String(form.get("address") ?? "");
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "revoke_actor", [sv.address(address)]);
+    updateTag("chain");
+    return { ok: true, message: "Actor inhabilitado: ya no puede recibir ni solicitar pagos.", hash };
   } catch (err) {
     return fail(err);
   }

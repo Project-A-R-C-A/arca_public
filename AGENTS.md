@@ -30,10 +30,15 @@ La **municipalidad** y la **ONG** son dos clientes de ejemplo: el mismo protocol
 ```
 contracts/aerarium/      Contrato Soroban en Rust (soroban-sdk 26). Un solo contrato, 15 tests.
 apps/web/                Next.js 16.5 + Tailwind 4 + @stellar/stellar-sdk. Lee y escribe en Testnet.
-  src/lib/chain.ts       Lectura del contrato (simulación), eventos (getEvents) e invoke firmado
+  src/lib/chain.ts       Lectura del contrato (simulación), estado de la demo e invoke firmado
+  src/lib/events.ts      Lectura de eventos del RPC (getEvents, paginado)
+  src/lib/indexer.ts     Copia los eventos a Postgres (si hay DATABASE_URL)
   src/lib/risk.ts        Reglas base de riesgo en TypeScript (respaldo del motor de IA)
-  src/app/actions.ts     Server actions: solicitar, revisar, ejecutar
-  src/app/*              Páginas: /, /explorar, /explorar/[id], /fiscalizador, /ejecutor/[slug], /proveedor
+  src/app/actions.ts     Server actions: todas las funciones del contrato
+  src/app/api/indexer    GET que sincroniza eventos (para un cron)
+  src/app/*              Páginas: /, /explorar, /explorar/[id], /fiscalizador (+ /presupuestos, /actores),
+                         /financiador/[slug], /ejecutor/[slug], /proveedor
+  db/schema.sql          Tablas y vistas SQL (idempotente). Se aplica con `pnpm db:migrate`
 services/risk-engine/    Contrato de API del motor de IA (Oscar Wu lo construye)
 scripts/deploy-testnet.sh  Despliega todo en Testnet y carga los datos de demo
 deployments/testnet.json   IDs públicos del despliegue actual (sin secretos)
@@ -49,7 +54,14 @@ stellar contract build
 
 # Web (necesita apps/web/.env.local: pedíselo a Josué Valles o corré el script de despliegue)
 cd apps/web && pnpm install && pnpm dev
+
+# Base de datos (opcional: sin DATABASE_URL la web lee eventos directo del RPC)
+docker run -d --name aerarium-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=aerarium -p 5434:5432 postgres:17
+echo 'DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5434/aerarium' >> apps/web/.env.local
+cd apps/web && pnpm db:migrate
 ```
+
+La base es un **índice** de los eventos del contrato, no la fuente de verdad: se puede borrar y reconstruir. Existe porque el RPC público solo guarda eventos unos 7 días. Vistas para reportes y para el motor de IA: `v_expenses`, `v_supplier_totals`, `v_budget_history`, `v_actors`.
 
 El despliegue actual está en [deployments/testnet.json](deployments/testnet.json). Volver a correr `scripts/deploy-testnet.sh` crea **otro** contrato con datos nuevos: avisá al equipo antes.
 
@@ -61,7 +73,7 @@ El despliegue actual está en [deployments/testnet.json](deployments/testnet.jso
 - **La IA no decide.** Nada en la web aprueba automáticamente por el puntaje.
 - **Next.js 16.5 no es el que conocés.** Antes de escribir código de Next, leé la guía en `apps/web/node_modules/next/dist/docs/`. Con `cacheComponents: true`:
   - Todo lo que lee la cadena va dentro de `<Suspense>` o en una función con `"use cache"`.
-  - `getChainState()` usa `cacheTag("chain")`. Después de escribir en el contrato, llamá a `updateTag("chain")`.
+  - Las páginas usan `liveChainState()` (lee en cada request); `getChainState()` usa `cacheTag("chain")`. Después de escribir en el contrato, llamá a `updateTag("chain")` (en route handlers: `revalidateTag("chain", "max")`).
   - `params` es una Promise.
 - **Cambios en el contrato:** si cambiás la interfaz pública (funciones, tipos, errores), actualizá `apps/web/src/lib/chain.ts`, `format.ts` (mapa de errores) y los tests. Un contrato nuevo hay que desplegarlo de nuevo con el script.
 
