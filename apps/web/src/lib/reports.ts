@@ -1,4 +1,4 @@
-import { paidAmount } from "./format";
+import { paidAmount } from "./format.ts";
 import type { ChainState, Expense } from "./types";
 
 /** Un movimiento de dinero real hacia un proveedor: el pago del 90 % o la liberación de la retención. */
