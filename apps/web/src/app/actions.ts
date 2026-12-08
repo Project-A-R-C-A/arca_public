@@ -175,6 +175,23 @@ export async function withholdRetention(_prev: ActionState, form: FormData): Pro
   }
 }
 
+/** El fiscalizador cancela un gasto solicitado o aprobado y libera su reserva en la partida. */
+export async function cancelExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
+  const id = Number(form.get("expenseId"));
+  const reason = String(form.get("reason") ?? "").trim();
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "ID de gasto inválido." };
+  if (!reason) return { ok: false, message: "Escribí el motivo para cancelar el gasto." };
+  try {
+    const { hash } = await invoke(signers.fiscalizador(), "cancel_expense", [sv.u64(id), sv.str(reason)]);
+    updateTag("chain");
+    return { ok: true, message: `Gasto #${id} cancelado: la reserva volvió a la partida.`, hash };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
 export type VerifyMatch = {
   found: true;
   hash: string;
