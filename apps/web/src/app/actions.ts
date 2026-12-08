@@ -16,9 +16,28 @@ import {
   signers,
   sv,
 } from "@/lib/chain";
+import { verifiedCurrentUser } from "@/auth";
+import { canSignAs } from "@/lib/auth-rules";
 import { scoreExpense } from "@/lib/risk";
 
 export type ActionState = { ok: boolean; message: string; hash?: string } | null;
+
+/**
+ * Every action that signs with a role's key checks the session first: the proxy
+ * only guards pages, and server actions can be called directly.
+ */
+async function requireSigner(signer: "fiscalizador" | "executor" | "funder", slug?: string): Promise<ActionState> {
+  const user = await verifiedCurrentUser();
+  if (canSignAs(user, signer, slug)) return null;
+  return { ok: false, message: user ? "Tu cuenta no tiene permiso para esta acción." : "Iniciá sesión para hacer esto." };
+}
+
+/** Deposits mint test colones: funders and the fiscalizador may do it. */
+async function requireDepositor(): Promise<ActionState> {
+  const user = await verifiedCurrentUser();
+  if (user?.role === "Authority" || user?.role === "Admin") return null;
+  return { ok: false, message: user ? "Tu cuenta no tiene permiso para esta acción." : "Iniciá sesión para hacer esto." };
+}
 
 function fail(err: unknown): ActionState {
   if (err instanceof ContractError) return { ok: false, message: err.message };
@@ -29,6 +48,8 @@ function fail(err: unknown): ActionState {
 /** El ejecutor (municipalidad u ONG) pide un pago contra una partida. */
 export async function requestExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
   const slug = String(form.get("executor"));
+  const denied = await requireSigner("executor", slug);
+  if (denied) return denied;
   const budgetId = Number(form.get("budgetId"));
   const lineCode = String(form.get("lineCode") ?? "");
   const supplier = String(form.get("supplier") ?? "");
@@ -62,6 +83,8 @@ export async function requestExpense(_prev: ActionState, form: FormData): Promis
 
 /** El fiscalizador aprueba o rechaza. El puntaje se recalcula en el servidor. */
 export async function reviewExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
   const id = Number(form.get("expenseId"));
   const approve = form.get("decision") === "approve";
   const note = String(form.get("note") ?? "").trim();
@@ -100,6 +123,8 @@ export async function reviewExpense(_prev: ActionState, form: FormData): Promise
 /** El ejecutor paga un gasto aprobado: el contrato transfiere CRC al proveedor. */
 export async function executeExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
   const slug = String(form.get("executor"));
+  const denied = await requireSigner("executor", slug);
+  if (denied) return denied;
   const id = Number(form.get("expenseId"));
   if (!isExecutor(slug)) return { ok: false, message: "Institución desconocida." };
   try {
@@ -115,6 +140,8 @@ export async function executeExpense(_prev: ActionState, form: FormData): Promis
 /** La institución firma el acta de recepción: el contrato libera la retención al proveedor. */
 export async function confirmDelivery(_prev: ActionState, form: FormData): Promise<ActionState> {
   const slug = String(form.get("executor"));
+  const denied = await requireSigner("executor", slug);
+  if (denied) return denied;
   const id = Number(form.get("expenseId"));
   const deliveryHash = String(form.get("deliveryHash") ?? "");
   if (!isExecutor(slug)) return { ok: false, message: "Institución desconocida." };
@@ -135,6 +162,8 @@ export async function confirmDelivery(_prev: ActionState, form: FormData): Promi
 
 /** El fiscalizador no libera la retención porque la entrega falló. El motivo queda en la cadena. */
 export async function withholdRetention(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
   const id = Number(form.get("expenseId"));
   const reason = String(form.get("reason") ?? "").trim();
   try {
@@ -203,6 +232,8 @@ const colonesFrom = (v: FormDataEntryValue | null) => Number(String(v ?? "").rep
 /** El financiador crea un presupuesto en borrador con sus partidas. */
 export async function createBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
   const slug = String(form.get("funder"));
+  const denied = await requireSigner("funder", slug);
+  if (denied) return denied;
   const institution = String(form.get("institution") ?? "");
   const name = String(form.get("name") ?? "").trim();
   const fiscalYear = Number(form.get("fiscalYear"));
@@ -247,6 +278,8 @@ export async function createBudget(_prev: ActionState, form: FormData): Promise<
 
 /** Simula el depósito del financiador en la tesorería del contrato. */
 export async function depositTreasury(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireDepositor();
+  if (denied) return denied;
   const amount = colonesFrom(form.get("amount"));
   if (!(amount > 0) || amount > 1_000_000_000) {
     return { ok: false, message: "El depósito debe ser mayor a cero y de hasta ₡1 000M." };
@@ -263,6 +296,8 @@ export async function depositTreasury(_prev: ActionState, form: FormData): Promi
 // ───────────── Fiscalizador: presupuestos ─────────────
 
 export async function approveBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
   const id = Number(form.get("budgetId"));
   try {
     const { hash } = await invoke(signers.fiscalizador(), "approve_budget", [sv.u64(id)]);
@@ -275,6 +310,8 @@ export async function approveBudget(_prev: ActionState, form: FormData): Promise
 
 /** Modificación presupuestaria: mover saldo libre de una partida a otra. */
 export async function modifyBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
   const id = Number(form.get("budgetId"));
   const from = String(form.get("fromCode") ?? "");
   const to = String(form.get("toCode") ?? "");
@@ -296,6 +333,8 @@ export async function modifyBudget(_prev: ActionState, form: FormData): Promise<
 }
 
 export async function closeBudget(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
   const id = Number(form.get("budgetId"));
   try {
     const { hash, value } = await invoke(signers.fiscalizador(), "close_budget", [sv.u64(id)]);
@@ -316,6 +355,8 @@ export async function closeBudget(_prev: ActionState, form: FormData): Promise<A
 const ROLES = ["Authority", "Institution", "Supplier"] as const;
 
 export async function registerActor(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
   const role = String(form.get("role")) as (typeof ROLES)[number];
   const name = String(form.get("name") ?? "").trim();
   const legalId = String(form.get("legalId") ?? "").trim();
@@ -347,6 +388,8 @@ export async function registerActor(_prev: ActionState, form: FormData): Promise
 }
 
 export async function revokeActor(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const denied = await requireSigner("fiscalizador");
+  if (denied) return denied;
   const address = String(form.get("address") ?? "");
   try {
     const { hash } = await invoke(signers.fiscalizador(), "revoke_actor", [sv.address(address)]);

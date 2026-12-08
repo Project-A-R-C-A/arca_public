@@ -51,6 +51,8 @@ Presupuesto de infraestructura del sprint: **USD 300** (ver [SCOPE-OF-WORK.md](S
 | `MUNI_SECRET` / `ONG_SECRET` | Llaves de Testnet de las dos instituciones ejecutoras |
 | `AUTORIDAD_SECRET` / `COOPERACION_SECRET` | Llaves de Testnet de los dos financiadores (crean presupuestos) |
 | `EMISOR_SECRET` | Emisor del CRC de prueba: acuña los depósitos a la tesorería |
-| `DATABASE_URL` | Postgres del indexador. Vacía = sin base, lee eventos del RPC |
+| `DATABASE_URL` | Postgres del indexador y de las cuentas. Vacía = sin base: lee eventos del RPC y no hay login (las páginas por rol mandan a /login) |
+| `AUTH_SECRET` | Firma las sesiones de Auth.js. Generala con `openssl rand -base64 32` |
+| `SEED_USERS_PASSWORD` | Solo para `pnpm db:seed-users`: contraseña de las cuentas de la demo (`*@arca.demo`) |
 | `CRON_SECRET` | Opcional. Protege `GET /api/indexer` |
 | `RISK_ENGINE_URL` | URL del motor de IA. Vacía = reglas base |

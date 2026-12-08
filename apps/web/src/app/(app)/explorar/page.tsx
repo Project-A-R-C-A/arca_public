@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { T } from "@/components/t";
 import { ActorName, Card, Loading, PageHeader, StatusBadge } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
-import { en } from "@/lib/en";
 import { crcShort, fmtDate, pct, publicStatus, txUrl } from "@/lib/format";
+import { pick, type Locale } from "@/lib/i18n";
+import { getLocale } from "@/lib/i18n-server";
+
+function localizedPublicStatus(status: string, locale: Locale): { label: string; className: string } {
+  const base = publicStatus(status);
+  if (locale !== "en") return base;
+  if (status === "Requested" || status === "Approved") return { ...base, label: "Pending" };
+  if (status === "Rejected") return { ...base, label: "Rejected" };
+  return { ...base, label: "Paid" };
+}
 
 async function Explorer() {
-  const s = await liveChainState();
+  const [s, locale] = await Promise.all([liveChainState(), getLocale()]);
   const payments = [...s.expenses].sort((a, b) => b.id - a.id);
   const paidTx = new Map(s.events.filter((e) => e.kind === "expense_executed").map((e) => [e.ref, e.txHash]));
   return (
@@ -20,8 +30,8 @@ async function Explorer() {
               <Card className="h-full transition group-hover:border-brand">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-bold text-ink">{en(b.name)}</p>
-                    <p className="text-sm text-muted">{en(s.actors[b.institution]?.name)}</p>
+                    <p className="font-bold text-ink">{b.name}</p>
+                    <p className="text-sm text-muted">{s.actors[b.institution]?.name}</p>
                   </div>
                   <StatusBadge status={b.status} />
                 </div>
@@ -30,7 +40,7 @@ async function Explorer() {
                 </div>
                 <p className="mt-2 flex justify-between text-sm tabular-nums text-muted">
                   <span>{crcShort(spent)} / {crcShort(b.total)}</span>
-                  <b className="text-ink">{pct(spent, b.total)}%</b>
+                  <b className="text-ink">{pct(spent, b.total)} %</b>
                 </p>
               </Card>
             </Link>
@@ -39,29 +49,30 @@ async function Explorer() {
       </div>
 
       <section>
-        <h2 className="mb-3 text-[15px] font-bold text-ink">Payments</h2>
+        <h2 className="mb-3 text-[15px] font-bold text-ink">{pick(locale, "Pagos", "Payments")}</h2>
         <div className="tabla-caja">
           <table className="tabla">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Budget line</th>
-                <th>Description</th>
-                <th>Institution</th>
-                <th>Supplier</th>
-                <th className="num">Amount</th>
-                <th>Status</th>
+                <th>{pick(locale, "Fecha", "Date")}</th>
+                <th>{pick(locale, "Partida", "Budget line")}</th>
+                <th>{pick(locale, "Objeto", "Description")}</th>
+                <th>{pick(locale, "Institución", "Institution")}</th>
+                <th>{pick(locale, "Proveedor", "Supplier")}</th>
+                <th className="num">{pick(locale, "Monto", "Amount")}</th>
+                <th>{pick(locale, "Estado", "Status")}</th>
               </tr>
             </thead>
             <tbody>
               {payments.map((e) => {
                 const inst = s.budgets.find((b) => b.id === e.budgetId)?.institution ?? "";
+                const st = localizedPublicStatus(e.status, locale);
                 return (
                   <tr key={e.id}>
                     <td>{fmtDate(e.requestedAt)}</td>
-                    <td>{en(e.lineCode)}</td>
-                    <td className="ancha"><b>{en(e.description)}</b></td>
-                    <td>{en(s.actors[inst]?.name)}</td>
+                    <td>{e.lineCode}</td>
+                    <td className="ancha"><b>{e.description}</b></td>
+                    <td>{s.actors[inst]?.name}</td>
                     <td><ActorName actor={s.actors[e.supplier]} address={e.supplier} /></td>
                     <td className="num">
                       {paidTx.get(String(e.id)) ? (
@@ -70,7 +81,7 @@ async function Explorer() {
                         <b>{crcShort(e.amount)}</b>
                       )}
                     </td>
-                    <td><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${publicStatus(e.status).className}`}>{publicStatus(e.status).label}</span></td>
+                    <td><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${st.className}`}>{st.label}</span></td>
                   </tr>
                 );
               })}
@@ -85,7 +96,7 @@ async function Explorer() {
 export default function ExplorarPage() {
   return (
     <>
-      <PageHeader eyebrow="Public" title="Explorer" />
+      <PageHeader eyebrow={<T es="Público" en="Public" />} title={<T es="Explorador" en="Explorer" />} />
       <Suspense fallback={<Loading cards={2} />}>
         <Explorer />
       </Suspense>
