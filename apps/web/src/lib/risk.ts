@@ -4,7 +4,7 @@
 // real (datos de SICOP, detección de anomalías, explicación con LLM) lo construye
 // Oscar Wu en services/risk-engine. Si RISK_ENGINE_URL está definida, la web le
 // pregunta a ese servicio y estas reglas quedan como respaldo.
-import { crcShort } from "./format";
+import { crcShort } from "./format.ts";
 import type { Expense, RiskResult, RiskSignal } from "./types";
 
 export const HIGH = 70; // igual que HIGH_RISK en el contrato
