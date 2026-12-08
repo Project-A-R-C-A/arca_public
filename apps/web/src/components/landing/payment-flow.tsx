@@ -1,16 +1,30 @@
+"use client";
+
+import { useLocale } from "@/components/i18n-provider";
+import { pick } from "@/lib/i18n";
+
 /**
  * Animación del producto: un pago que cumple la regla llega a la obra; otro
  * choca con la regla y rebota. Todo en CSS (ver .flow-* en globals.css).
  */
 export function PaymentFlow({ className = "mt-20" }: { className?: string }) {
+  const { locale } = useLocale();
   return (
-    <div className={`relative mx-auto max-w-4xl ${className}`} role="img" aria-label="Un pago que cumple la regla llega a la obra. Un pago de un proveedor no autorizado es bloqueado y regresa.">
+    <div
+      className={`relative mx-auto max-w-4xl ${className}`}
+      role="img"
+      aria-label={pick(
+        locale,
+        "Un pago que cumple la regla llega a la obra. Un pago de un proveedor no autorizado es bloqueado y regresa.",
+        "A compliant payment reaches the project. A payment to an unauthorized supplier is blocked and returned.",
+      )}
+    >
       <div className="c-card card-soft relative overflow-hidden bg-white p-5 text-ink-blue shadow-[0_50px_100px_-40px_rgba(0,0,0,0.75)] sm:p-10">
         <div className="grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-2 sm:grid-cols-[8.5rem_1fr_8.5rem] sm:gap-4">
           <div className="c-card-sm border border-edge bg-mist p-2 text-center sm:p-3 sm:text-left">
-            <p className="text-xs text-slate-blue">Presupuesto</p>
-            <p className="mt-1 text-sm font-bold tabular-nums sm:text-base">₡100 M</p>
-            <p className="hidden text-xs text-slate-blue sm:block">para reparar calles</p>
+            <p className="text-xs text-slate-blue">{pick(locale, "Presupuesto", "Budget")}</p>
+            <p className="mt-1 text-sm font-bold tabular-nums sm:text-base">{pick(locale, "₡100 M", "₡100M")}</p>
+            <p className="hidden text-xs text-slate-blue sm:block">{pick(locale, "para reparar calles", "for road repairs")}</p>
           </div>
 
           <div className="relative h-24 sm:h-28">
@@ -29,15 +43,19 @@ export function PaymentFlow({ className = "mt-20" }: { className?: string }) {
           </div>
 
           <div className="c-card-sm border border-edge bg-mist p-2 text-center sm:p-3 sm:text-left">
-            <p className="text-xs text-slate-blue">Obra</p>
-            <p className="mt-1 text-sm font-bold sm:text-base">Calle principal</p>
-            <p className="hidden text-xs text-slate-blue sm:block">solo recibe pagos que cumplen</p>
+            <p className="text-xs text-slate-blue">{pick(locale, "Obra", "Project")}</p>
+            <p className="mt-1 text-sm font-bold sm:text-base">{pick(locale, "Calle principal", "Main street")}</p>
+            <p className="hidden text-xs text-slate-blue sm:block">{pick(locale, "solo recibe pagos que cumplen", "only receives compliant payments")}</p>
           </div>
         </div>
 
         <div className="relative mt-5 h-7 text-center text-sm font-semibold" aria-hidden>
-          <span className="flow-tag flow-tag-ok absolute inset-x-0 text-emerald-700">✓ Aprobado, cumple la regla</span>
-          <span className="flow-tag flow-tag-no absolute inset-x-0 text-red-700">✕ Bloqueado y registrado en público</span>
+          <span className="flow-tag flow-tag-ok absolute inset-x-0 text-emerald-700">
+            {pick(locale, "✓ Aprobado, cumple la regla", "✓ Approved, meets all rules")}
+          </span>
+          <span className="flow-tag flow-tag-no absolute inset-x-0 text-red-700">
+            {pick(locale, "✕ Bloqueado y registrado en público", "✕ Blocked and logged publicly")}
+          </span>
         </div>
       </div>
     </div>

@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { requirePageAccess } from "@/auth";
 import { ReviewForm, WithholdForm } from "@/components/action-forms";
 import { FiscalTabs } from "@/components/fiscal-tabs";
+import { T } from "@/components/t";
 import { ActorName, Card, Loading, PageHeader, RiskBadge, StatusBadge } from "@/components/ui";
 import { liveChainState } from "@/lib/chain";
 import { crcShort, fmtDate } from "@/lib/format";
+import { pick } from "@/lib/i18n";
+import { getLocale } from "@/lib/i18n-server";
 import { scoreExpense } from "@/lib/risk";
 
 async function Queue() {
-  const s = await liveChainState();
+  await requirePageAccess("/fiscalizador");
+  const [s, locale] = await Promise.all([liveChainState(), getLocale()]);
   const institutionOf = (budgetId: number) => s.budgets.find((b) => b.id === budgetId)?.institution ?? "";
   const pending = s.expenses.filter((e) => e.status === "Requested");
   const scored = await Promise.all(
@@ -17,7 +22,7 @@ async function Queue() {
       expense: e,
       risk: await scoreExpense({
         expense: e,
-        supplierName: s.actors[e.supplier]?.name ?? "el proveedor",
+        supplierName: s.actors[e.supplier]?.name ?? pick(locale, "el proveedor", "the supplier"),
         context: s.expenses.filter((x) => institutionOf(x.budgetId) === institutionOf(e.budgetId)),
       }),
     })),
@@ -29,15 +34,21 @@ async function Queue() {
   return (
     <div className="entra flex flex-col gap-8">
       <section>
-        <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink">Por revisar <span className="rounded-full bg-mist px-2 py-0.5 text-xs">{scored.length}</span></h2>
-        {scored.length === 0 && <p className="mt-2 text-muted">Nada pendiente.</p>}
+        <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink">
+          {pick(locale, "Por revisar", "To review")}{" "}
+          <span className="rounded-full bg-mist px-2 py-0.5 text-xs">{scored.length}</span>
+        </h2>
+        {scored.length === 0 && <p className="mt-2 text-muted">{pick(locale, "Nada pendiente.", "Nothing pending.")}</p>}
         <div className="mt-3 space-y-3">
           {scored.map(({ expense: e, risk }) => (
             <Card key={e.id} className={risk.score >= 70 ? "border-rose-300" : ""}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs text-muted">
-                    {fmtDate(e.requestedAt)} · <Link className="hover:text-brand" href={`/explorar/${e.budgetId}`}>presupuesto #{e.budgetId}</Link>
+                    {fmtDate(e.requestedAt)} ·{" "}
+                    <Link className="hover:text-brand" href={`/explorar/${e.budgetId}`}>
+                      {pick(locale, `presupuesto #${e.budgetId}`, `budget #${e.budgetId}`)}
+                    </Link>
                   </p>
                   <p className="mt-1 text-[17px] font-bold text-ink">{e.description}</p>
                   <p className="text-sm text-muted">
@@ -68,8 +79,11 @@ async function Queue() {
       </section>
 
       <section>
-        <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink">Retenciones <span className="rounded-full bg-mist px-2 py-0.5 text-xs">{retained.length}</span></h2>
-        {retained.length === 0 && <p className="mt-2 text-muted">Nada retenido.</p>}
+        <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink">
+          {pick(locale, "Retenciones", "Retentions")}{" "}
+          <span className="rounded-full bg-mist px-2 py-0.5 text-xs">{retained.length}</span>
+        </h2>
+        {retained.length === 0 && <p className="mt-2 text-muted">{pick(locale, "Nada retenido.", "Nothing retained.")}</p>}
         <div className="mt-3 space-y-3">
           {retained.map((e) => (
             <Card key={e.id}>
@@ -89,14 +103,14 @@ async function Queue() {
       </section>
 
       <section>
-        <h2 className="text-[15px] font-bold text-ink">Decisiones</h2>
+        <h2 className="text-[15px] font-bold text-ink">{pick(locale, "Decisiones", "Decisions")}</h2>
         <Card className="mt-3">
           <ul className="divide-y divide-line">
             {reviewed.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <div>
                   <p className="text-ink">#{e.id} · {e.description} · {crcShort(e.amount)}</p>
-                  {e.note && <p className="text-xs text-muted">«{e.note}»</p>}
+                  {e.note && <p className="text-xs text-muted">{pick(locale, `«${e.note}»`, `"${e.note}"`)}</p>}
                 </div>
                 <div className="flex items-center gap-2">
                   <RiskBadge score={e.riskScore} />
@@ -114,7 +128,7 @@ async function Queue() {
 export default function FiscalizadorPage() {
   return (
     <>
-      <PageHeader eyebrow="Fiscalizador" title="Revisar pagos" />
+      <PageHeader eyebrow={<T es="Fiscalizador" en="Oversight" />} title={<T es="Revisar pagos" en="Review payments" />} />
       <FiscalTabs active="gastos" />
       <Suspense fallback={<Loading cards={1} rows={4} />}>
         <Queue />

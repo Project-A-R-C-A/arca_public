@@ -105,3 +105,23 @@ order by r.contract_id, r.ref, r.ledger desc;
 alter table chain_events enable row level security;
 alter table indexer_state enable row level security;
 revoke all on chain_events, indexer_state, v_expenses, v_supplier_totals, v_budget_history, v_actors from anon, authenticated;
+
+-- Cuentas de la web (login y registro). A diferencia de lo anterior, esta tabla
+-- NO se reconstruye desde la cadena: no la borres junto con el índice.
+-- Una cuenta nueva queda 'pending' hasta que el fiscalizador le asigna un rol.
+create table if not exists users (
+  id            uuid        primary key default gen_random_uuid(),
+  email         text        not null unique,
+  name          text        not null,
+  password_hash text        not null,
+  role          text        check (role in ('Admin', 'Authority', 'Institution', 'Supplier')),
+  slug          text,                      -- muni, ong, autoridad, cooperacion (según el rol)
+  status        text        not null default 'pending' check (status in ('pending', 'active', 'rejected')),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  check (status <> 'active' or role is not null)
+);
+
+-- Guarda hashes de contraseñas: igual que el índice, solo el servidor entra.
+alter table users enable row level security;
+revoke all on users from anon, authenticated;
